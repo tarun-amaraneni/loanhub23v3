@@ -1,3 +1,17 @@
+# from .utils import (
+#     append_timeline_entry,
+#     get_timeline,
+#     get_opening_interest,
+#     set_opening_interest,
+#     set_deposit_entries,
+#     get_deposit_entries,
+#     process_loan_repayment,
+#     process_deposit_account,
+#     safe_decimal,
+# )
+
+
+
 from decimal import Decimal, InvalidOperation
 from django.shortcuts import render
 from django.http import JsonResponse
@@ -238,6 +252,9 @@ from .services import (
     safe_decimal,
     get_deposit_entries,
     set_deposit_entries,
+    append_timeline_entry,
+    get_timeline,
+    get_opening_interest,
     ACCUMULATIVE_TYPES,
 )
 def deposits_view(request):
@@ -5326,7 +5343,6 @@ from .services import (
     ACCUMULATIVE_TYPES,
 )
 
-
 @transaction.atomic
 def submit_new_table(request):
     if request.method != 'POST':
@@ -5368,7 +5384,6 @@ def submit_new_table(request):
     adj_d         = to_decimal(adj)
     opening_bal_d = to_decimal(opening_bal)
 
-    # Parse deposit date
     deposit_date  = date.today()
     loan_datetime = timezone.now()
     if loan_date_str:
@@ -5380,13 +5395,17 @@ def submit_new_table(request):
 
     if ref and Loan.objects.filter(code=ref).exists():
         return JsonResponse({
-            'status': 'error',
+            'status':  'error',
             'message': f'Reference "{ref}" already exists.'
         }, status=400)
 
-    # ── Build deposit entry with full payment breakdown ────────────────────────
-    def build_deposit_entry():
+    def build_timeline_entry(entry_type: str) -> dict:
+        """
+        Build one timeline entry in the unified format.
+        entry_type: "opening" (excel import) or "deposit" (form submission)
+        """
         entry = {
+            'type':      entry_type,
             'date':      deposit_date.isoformat(),
             'amount':    str(amt),
             'breakdown': {}
@@ -5399,7 +5418,7 @@ def submit_new_table(request):
         if opening_bal_d > 0: entry['breakdown']['opening_balance'] = str(opening_bal_d)
         return entry
 
-    # ── Accumulative types: update existing loan, never create a new one ──────
+    # ── Accumulative: append to existing loan, never create a second one ──────
     if loan_type in ACCUMULATIVE_TYPES:
         existing_loan = Loan.objects.filter(
             gen_no=gen_no,
@@ -5408,9 +5427,8 @@ def submit_new_table(request):
         ).order_by('created_at', 'id').first()
 
         if existing_loan:
-            entries = get_deposit_entries(existing_loan)
-            entries.append(build_deposit_entry())
-            set_deposit_entries(existing_loan, entries)
+            # Append new deposit entry to timeline, opening_interest preserved
+            append_timeline_entry(existing_loan, build_timeline_entry('deposit'))
             existing_loan.amount = safe_decimal(existing_loan.amount) + amt
             existing_loan.save()
 
@@ -5437,24 +5455,25 @@ def submit_new_table(request):
     if not form.is_valid():
         return JsonResponse({'status': 'error', 'message': 'Form invalid'}, status=400)
 
-    loan = form.save(commit=False)
+    loan            = form.save(commit=False)
+    loan.created_at = loan_datetime
+    loan.interest   = Decimal('0')
 
     if ref:
         loan.code = ref
 
-    loan.created_at = loan_datetime
-    loan.interest   = Decimal('0')
-
-    # For first accumulative deposit, initialise source with this deposit
-    if loan_type in ACCUMULATIVE_TYPES:
-        loan.source = json.dumps([build_deposit_entry()])
+    # Store the first timeline entry in the unified dict format
+    # "deposit" type for form-created loans (no opening_interest key)
+    loan.source = json.dumps({
+        'timeline': [build_timeline_entry('deposit')]
+    })
 
     try:
         loan.save()
     except IntegrityError as e:
         if 'unique' in str(e).lower() or 'duplicate' in str(e).lower():
             return JsonResponse({
-                'status': 'error',
+                'status':  'error',
                 'message': f'Reference "{ref}" was just taken. Try a different one.'
             }, status=409)
         raise
@@ -5464,10 +5483,6 @@ def submit_new_table(request):
 
     send_loan_email(user.Email)
     return JsonResponse({'status': 'success', 'message': 'New loan created'})
-
-
-
-
 
 
 import json
@@ -5816,12 +5831,13 @@ def loan_transactions_view(request, loan_id):
 
 
 
-
-
+import json
 from decimal import Decimal
 from django.shortcuts import render
+from django.utils import timezone
 from openpyxl import load_workbook
 from .models import User, Loan, OtherCashTransaction
+from .services import safe_decimal
 
 
 # ---------------- UTILITY FUNCTIONS ----------------
@@ -5849,6 +5865,23 @@ def parse_headers(ws):
         str(c.value).strip().strip("'").lower().replace(" ", "_")
         for c in ws[1]
     ]
+
+def build_opening_source(balance, interest):
+    """
+    Build the unified source dict for an Excel import.
+    Always has opening_interest + a single 'opening' timeline entry.
+    """
+    return json.dumps({
+        "opening_interest": str(safe_decimal(interest)),
+        "timeline": [
+            {
+                "type":      "opening",
+                "date":      timezone.now().date().isoformat(),
+                "amount":    str(safe_decimal(balance)),
+                "breakdown": {}
+            }
+        ]
+    })
 
 
 # ---------------- UPLOAD EXCEL ----------------
@@ -5890,7 +5923,6 @@ def upload_excel(request):
 
                 try:
                     if code:
-                        # Code provided → use as-is
                         user = User.objects.filter(code=code).first()
                         if user:
                             user.name    = name
@@ -5907,7 +5939,6 @@ def upload_excel(request):
                             )
                             inserted["Users"] += 1
                     else:
-                        # No code → lookup by name; create if not found (signal generates CN####)
                         user = User.objects.filter(name__iexact=name).order_by("id").first()
                         if user:
                             user.Mobile  = mobile
@@ -5930,9 +5961,10 @@ def upload_excel(request):
         # Rules   :
         #   - name is mandatory
         #   - gen_no present  → use as-is on loan record
-        #   - gen_no missing  → look up user by name; create user if not found (signal → CN####)
+        #   - gen_no missing  → look up user by name; create user if not found
         #   - loan code present  → update_or_create by that code
         #   - loan code missing  → create new (Loan.save() generates prefix code)
+        #   - source always stamped with unified opening timeline + opening_interest
         LOAN_TYPES = {"MTL LOAN", "FDL LOAN", "KVP/NSC LOAN"}
 
         if "Loans" in wb.sheetnames:
@@ -5954,11 +5986,9 @@ def upload_excel(request):
                 if not name:
                     errors.append(f"Loans row {r}: Name is required")
                     continue
-
                 if not type_of_loan:
                     errors.append(f"Loans row {r}: type_of_loan is required")
                     continue
-
                 if type_of_loan not in LOAN_TYPES:
                     errors.append(f"Loans row {r}: Invalid loan type '{type_of_loan}'")
                     continue
@@ -5966,41 +5996,40 @@ def upload_excel(request):
                 try:
                     # ---- Resolve gen_no / user ----
                     if gen_no:
-                        # gen_no given → use as-is; ensure user exists
                         user = User.objects.filter(code=gen_no).first()
                         if not user:
                             user = User.objects.create(name=name, Mobile="", Address="")
-                            # signal fires → user.code = CN####
-                            # but gen_no was explicitly provided, so keep it as given
                     else:
-                        # No gen_no → derive from user
                         user = User.objects.filter(name__iexact=name).order_by("id").first()
                         if not user:
                             user = User.objects.create(name=name, Mobile="", Address="")
-                        user.refresh_from_db()   # ensure signal-generated code is loaded
+                        user.refresh_from_db()
                         gen_no = user.code
 
                     payload = {
-                        "gen_no":       gen_no,
-                        "name":         name,
-                        "type_of_loan": type_of_loan,
-                        "amount":       balance,   # amount is required; use balance as amount
+                        "gen_no":           gen_no,
+                        "name":             name,
+                        "type_of_loan":     type_of_loan,
+                        "amount":           balance,
                         "opening_balance":  balance,
-                        "interest":     interest,
-                        "loan_status":  "Active",
-                        "source":       "-",
+                        "interest":         interest,
+                        "loan_status":      "Active",
+                        "source":           "-",        # overwritten below
                         "is_opening_entry": True,
                     }
 
                     if code:
-                        # Update existing loan by code
                         loan, created = Loan.objects.update_or_create(
                             code=code, defaults=payload
                         )
                     else:
-                        # Create new → Loan.save() generates prefix code (MTL####, FDL####, etc.)
                         loan    = Loan.objects.create(**payload)
                         created = True
+
+                    # ── Stamp unified source: opening_interest + timeline ─────
+                    loan.source = build_opening_source(balance, interest)
+                    loan.save(update_fields=["source"])
+                    # ─────────────────────────────────────────────────────────
 
                     inserted["Loans"] += int(created)
                     updated["Loans"]  += int(not created)
@@ -6010,7 +6039,8 @@ def upload_excel(request):
 
         # ===================== DEPOSITS =====================
         # Columns : created_at | gen_no | name | code | type_of_loan | balance | interest
-        # Same gen_no / code logic as Loans; source hardcoded to RECEIPT
+        # Same gen_no / code logic as Loans.
+        # source stamped with unified opening timeline + opening_interest (same structure).
         DEPOSIT_TYPES = {"FIXED DEPOSITS", "THRIFT FUNDS", "WELFARE COLLECTIONS"}
 
         if "Deposits" in wb.sheetnames:
@@ -6032,11 +6062,9 @@ def upload_excel(request):
                 if not name:
                     errors.append(f"Deposits row {r}: Name is required")
                     continue
-
                 if not type_of_loan:
                     errors.append(f"Deposits row {r}: type_of_loan is required")
                     continue
-
                 if type_of_loan not in DEPOSIT_TYPES:
                     errors.append(f"Deposits row {r}: Invalid deposit type '{type_of_loan}'")
                     continue
@@ -6055,24 +6083,32 @@ def upload_excel(request):
                         gen_no = user.code
 
                     payload = {
-                        "gen_no":       gen_no,
-                        "name":         name,
-                        "type_of_loan": type_of_loan,
-                        "amount":       balance,   # amount is required field
+                        "gen_no":           gen_no,
+                        "name":             name,
+                        "type_of_loan":     type_of_loan,
+                        "amount":           balance,
                         "opening_balance":  balance,
-                        "interest":     interest,
-                        "source":       "RECEIPT",
-                        "loan_status":  "Active",
+                        "interest":         interest,
+                        "source":           "-",        # overwritten below
+                        "loan_status":      "Active",
                         "is_opening_entry": True,
                     }
 
                     if code:
-                        _, created = Loan.objects.update_or_create(
+                        loan, created = Loan.objects.update_or_create(
                             code=code, defaults=payload
                         )
                     else:
-                        Loan.objects.create(**payload)
+                        loan    = Loan.objects.create(**payload)
                         created = True
+
+                    # ── Stamp unified source: opening_interest + timeline ─────
+                    # Identical structure for all deposit types (Fixed, Thrift, Welfare).
+                    # For accumulative types, new deposits appended to timeline later
+                    # via append_timeline_entry() in submit_new_table.
+                    loan.source = build_opening_source(balance, interest)
+                    loan.save(update_fields=["source"])
+                    # ─────────────────────────────────────────────────────────
 
                     inserted["Deposits"] += int(created)
                     updated["Deposits"]  += int(not created)
@@ -6085,7 +6121,6 @@ def upload_excel(request):
         # Rules   :
         #   - name is mandatory
         #   - transaction_type must be RECEIPT or PAYMENT
-        #   - gen_no / code same logic as above
         if "Others" in wb.sheetnames:
             ws      = wb["Others"]
             headers = parse_headers(ws)
@@ -6111,13 +6146,11 @@ def upload_excel(request):
                 if not name:
                     errors.append(f"Others row {r}: Name is required")
                     continue
-
                 if transaction_type not in ["RECEIPT", "PAYMENT"]:
                     errors.append(f"Others row {r}: Invalid transaction type '{transaction_type}'")
                     continue
 
                 try:
-                    # ---- Resolve gen_no / user ----
                     if gen_no:
                         user = User.objects.filter(code=gen_no).first()
                         if not user:
@@ -6160,8 +6193,6 @@ def upload_excel(request):
         })
 
     return render(request, "upload_excel.html")
-
-
     # views.py
 
 import io

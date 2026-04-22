@@ -207,23 +207,23 @@ input, select { width:100%; padding:7px 10px; border-radius:6px; border:1px soli
 
       <div class="modal-field">
         <label>Cash</label>
-        <input id="m_cash" class="m_amt" type="number" value="0" min="0">
+        <input id="m_cash"  class="m_amt" type="number" value="0" min="0" onfocus="if(this.value==='0')this.value='';" onblur="if(this.value==='')this.value='0';">
       </div>
       <div class="modal-field">
         <label>Bank 1</label>
-        <input id="m_bank1" class="m_amt" type="number" value="0" min="0">
+        <input id="m_bank1" class="m_amt" type="number" value="0" min="0" onfocus="if(this.value==='0')this.value='';" onblur="if(this.value==='')this.value='0';">
       </div>
       <div class="modal-field">
         <label>Bank 2</label>
-        <input id="m_bank2" class="m_amt" type="number" value="0" min="0">
+        <input id="m_bank2" class="m_amt" type="number" value="0" min="0" onfocus="if(this.value==='0')this.value='';" onblur="if(this.value==='')this.value='0';">
       </div>
       <div class="modal-field">
         <label>Adj</label>
-        <input id="m_adj" class="m_amt" type="number" value="0">
+        <input id="m_adj"   class="m_amt" type="number" value="0"         onfocus="if(this.value==='0')this.value='';" onblur="if(this.value==='')this.value='0';">
       </div>
       <div class="modal-field" id="m_ob_wrap" style="display:none;">
         <label>Opening Balance</label>
-        <input id="m_ob" class="m_amt" type="number" value="0" min="0">
+        <input id="m_ob"    class="m_amt" type="number" value="0" min="0" onfocus="if(this.value==='0')this.value='';" onblur="if(this.value==='')this.value='0';">
       </div>
 
     </div>
@@ -359,7 +359,7 @@ function today() {
 function recalcModal() {
   const total = ['m_cash','m_bank1','m_bank2','m_adj','m_ob']
     .reduce(function(s, id) { return s + (+$('#'+id).val() || 0); }, 0);
-  $('#m_total').text(total);
+  $('#m_total').text(total.toLocaleString('en-IN'));
 }
 $(document).on('input', '.m_amt', recalcModal);
 
@@ -566,8 +566,9 @@ function commitRow() {
   </td>
 </tr>`);
 
-  $row.find('.cash,.bank1,.bank2,.adj,.opening_balance').on('input', function() { recalcAmount($row); });
-  recalcAmount($row);
+  $row.find('.cash,.bank1,.bank2,.adj,.opening_balance')
+    .on('focus', function() { if(this.value==='0') this.value=''; })
+    .on('blur',  function() { if(this.value==='') this.value='0'; recalcAmount($row); });
   setupRowAutocomplete($row);
   wireRowMode($row);
 
@@ -624,12 +625,12 @@ function viewRow(btn) {
     { label: 'Type',     value: loanTypeLabel || '—' },
     { label: 'Date',     value: date     || '—' },
     { section: 'Amount Breakdown' },
-    { label: 'Cash',     value: '₹ ' + (+cash).toLocaleString()  },
-    { label: 'Bank 1',   value: '₹ ' + (+bank1).toLocaleString() },
-    { label: 'Bank 2',   value: '₹ ' + (+bank2).toLocaleString() },
-    { label: 'Adj',      value: '₹ ' + (+adj).toLocaleString()   },
-    ...(showOb ? [{ label: 'Opening Balance', value: '₹ ' + (+ob).toLocaleString() }] : []),
-    { label: 'Total Amount', value: '₹ ' + (+amount).toLocaleString(), highlight: true },
+    { label: 'Cash',     value: '₹ ' + (+cash).toLocaleString('en-IN')  },
+    { label: 'Bank 1',   value: '₹ ' + (+bank1).toLocaleString('en-IN') },
+    { label: 'Bank 2',   value: '₹ ' + (+bank2).toLocaleString('en-IN') },
+    { label: 'Adj',      value: '₹ ' + (+adj).toLocaleString('en-IN')   },
+    ...(showOb ? [{ label: 'Opening Balance', value: '₹ ' + (+ob).toLocaleString('en-IN') }] : []),
+    { label: 'Total Amount', value: '₹ ' + (+amount).toLocaleString('en-IN'), highlight: true },
   ];
 
   let html = '';

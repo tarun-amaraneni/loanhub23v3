@@ -90,7 +90,7 @@ path('search-user/', user_search, name='search_user'),
 
 path("upload-excel/", upload_excel, name="upload_excel"),
 
-path('download-sample-excel/', download_sample_excel, name='download_sample_excel'),
+    path("download-sample-excel/", download_sample_excel, name="download_sample_excel"),
 
 path('logout/', logout_view, name='logout'),
 

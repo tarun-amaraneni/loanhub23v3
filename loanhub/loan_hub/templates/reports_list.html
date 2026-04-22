@@ -212,21 +212,35 @@ function buildInlineHTML(data) {
     const isDep = data.is_deposit;
     let html = "";
 
-    /* ── RECEIPTS panel ── */
+    /* ════════════════════════════════════════════════
+       RECEIPTS panel
+       Loans    → show Interest + Principal
+       Deposits → show Principal only (no Interest)
+    ════════════════════════════════════════════════ */
     html += `<span class="inline-section-title receipts-title">
         ${isDep ? "📥 Deposits (Source Entries)" : "📥 Receipts (Repayments)"}
     </span>`;
+
+    const recCols = isDep ? 10 : 11;
+
     html += `<div class="inline-table-scroll"><table class="modal-table">
         <thead><tr>
-            <th>Date</th><th>Ref / Code</th><th>Type</th>
-            <th>Cash</th><th>Bank 1</th><th>Bank 2</th>
-            <th>Adjustment</th><th>Opening Bal</th><th>Amount</th>
-            ${isDep ? "" : "<th>Interest</th><th>Principal</th>"}
+            <th>Ref / Code</th>
+            <th>Type</th>
+            <th>Total Amount</th>
+            ${isDep ? "" : "<th>Interest</th>"}
+            <th>Principal</th>
+            <th>Opening Balance</th>
+            <th>Cash</th>
+            <th>Bank 1</th>
+            <th>Bank 2</th>
+            <th>Adjustment</th>
+            <th>Created At</th>
         </tr></thead>
         <tbody class="receipts-body">`;
 
     if (!data.receipts || data.receipts.length === 0) {
-        html += `<tr><td colspan="${isDep ? 9 : 11}">No records found</td></tr>`;
+        html += `<tr><td colspan="${recCols}">No records found</td></tr>`;
     } else {
         let tCash=0, tBank1=0, tBank2=0, tAdj=0, tOpening=0, tTotal=0;
         data.receipts.forEach(r => {
@@ -235,73 +249,103 @@ function buildInlineHTML(data) {
             const bank2   = parseFloat(r.bank2   || 0);
             const adj     = parseFloat(r.adjustment || r.adj || 0);
             const opening = parseFloat(r.opening_balance || 0);
+            const intr    = parseFloat(r.paid_to_interest  || 0);
+            const princ   = parseFloat(r.paid_to_principal || 0);
             const rowTot  = parseFloat(r.total_payment || 0) || (cash+bank1+bank2+adj+opening);
             tCash+=cash; tBank1+=bank1; tBank2+=bank2;
             tAdj+=adj; tOpening+=opening; tTotal+=rowTot;
 
             html += `<tr>
-                <td>${fmtDate(r.created_at)}</td>
                 <td>${r.code||"-"}${isDep ? '<span class="deposit-badge">deposit</span>' : ""}</td>
                 <td>${r.type_of_loan||"-"}</td>
+                <td><strong>${rowTot.toFixed(2)}</strong></td>
+                ${isDep ? "" : `<td>${intr.toFixed(2)}</td>`}
+                <td>${princ.toFixed(2)}</td>
+                <td>${opening.toFixed(2)}</td>
                 <td>${cash.toFixed(2)}</td>
                 <td>${bank1.toFixed(2)}</td>
                 <td>${bank2.toFixed(2)}</td>
                 <td>${adj.toFixed(2)}</td>
-                <td>${opening.toFixed(2)}</td>
-                <td><strong>${rowTot.toFixed(2)}</strong></td>
-                ${isDep ? "" : `
-                    <td>${parseFloat(r.paid_to_interest  ||0).toFixed(2)}</td>
-                    <td>${parseFloat(r.paid_to_principal ||0).toFixed(2)}</td>`}
+                <td>${fmtDate(r.created_at)}</td>
             </tr>`;
         });
         html += `<tr style="background:#c3e6cb;font-weight:700;">
-            <td colspan="3" style="text-align:right;">Sub-total</td>
-            <td>${tCash.toFixed(2)}</td><td>${tBank1.toFixed(2)}</td>
-            <td>${tBank2.toFixed(2)}</td><td>${tAdj.toFixed(2)}</td>
-            <td>${tOpening.toFixed(2)}</td><td>${tTotal.toFixed(2)}</td>
-            ${isDep ? "" : "<td></td><td></td>"}
+            <td colspan="2" style="text-align:right;">Sub-total</td>
+            <td>${tTotal.toFixed(2)}</td>
+            ${isDep ? "" : "<td></td>"}
+            <td></td>
+            <td>${tOpening.toFixed(2)}</td>
+            <td>${tCash.toFixed(2)}</td>
+            <td>${tBank1.toFixed(2)}</td>
+            <td>${tBank2.toFixed(2)}</td>
+            <td>${tAdj.toFixed(2)}</td>
+            <td></td>
         </tr>`;
     }
     html += `</tbody></table></div>`;
 
-    /* ── PAYMENTS panel ── */
+    /* ════════════════════════════════════════════════
+       PAYMENTS panel
+       Loans    → NO Interest (disbursements don't have it)
+       Deposits → show Interest (withdrawals may have it)
+    ════════════════════════════════════════════════ */
     html += `<span class="inline-section-title payments-title">
         ${isDep ? "📤 Payments (Withdrawals)" : "📤 Payments (Disbursements)"}
     </span>`;
+
+    // Deposits: 10 cols (with Interest). Loans: 9 cols (no Interest).
+    const payCols = isDep ? 10 : 9;
+
     html += `<div class="inline-table-scroll"><table class="modal-table">
         <thead><tr>
-            <th>Date</th><th>Ref / Code</th>
-            <th>Cash</th><th>Bank 1</th><th>Bank 2</th>
-            <th>Adjustment</th><th>Opening Bal</th><th>Principal</th>
-            ${isDep ? "" : "<th>Interest</th>"}
+            <th>Ref / Code</th>
+            <th>Principal</th>
+            ${isDep ? "<th>Interest</th>" : ""}
             <th>Total</th>
+            <th>Opening Balance</th>
+            <th>Cash</th>
+            <th>Bank 1</th>
+            <th>Bank 2</th>
+            <th>Adjustment</th>
+            <th>Created At</th>
         </tr></thead>
         <tbody class="payments-body">`;
 
     if (!data.payments || data.payments.length === 0) {
-        html += `<tr><td colspan="${isDep ? 9 : 10}">No records found</td></tr>`;
+        html += `<tr><td colspan="${payCols}">No records found</td></tr>`;
     } else {
         let pTotal = 0;
         data.payments.forEach(p => {
-            const tot = parseFloat(p.total || 0);
+            const tot     = parseFloat(p.total    || 0);
+            const princ   = parseFloat(p.principal|| 0);
+            const intr    = parseFloat(p.interest || 0);
+            const cash    = parseFloat(p.cash     || 0);
+            const bank1   = parseFloat(p.bank1    || 0);
+            const bank2   = parseFloat(p.bank2    || 0);
+            const adj     = parseFloat(p.adjustment || p.adj || 0);
+            const opening = parseFloat(p.opening_balance || 0);
             pTotal += tot;
+
             html += `<tr>
-                <td>${fmtDate(p.created_at)}</td>
                 <td>${p.code||"-"}</td>
-                <td>${parseFloat(p.cash    ||0).toFixed(2)}</td>
-                <td>${parseFloat(p.bank1   ||0).toFixed(2)}</td>
-                <td>${parseFloat(p.bank2   ||0).toFixed(2)}</td>
-                <td>${parseFloat(p.adjustment||p.adj||0).toFixed(2)}</td>
-                <td>${parseFloat(p.opening_balance||0).toFixed(2)}</td>
-                <td>${parseFloat(p.principal||0).toFixed(2)}</td>
-                ${isDep ? "" : `<td>${parseFloat(p.interest||0).toFixed(2)}</td>`}
+                <td>${princ.toFixed(2)}</td>
+                ${isDep ? `<td>${intr.toFixed(2)}</td>` : ""}
                 <td><strong>${tot.toFixed(2)}</strong></td>
+                <td>${opening.toFixed(2)}</td>
+                <td>${cash.toFixed(2)}</td>
+                <td>${bank1.toFixed(2)}</td>
+                <td>${bank2.toFixed(2)}</td>
+                <td>${adj.toFixed(2)}</td>
+                <td>${fmtDate(p.created_at)}</td>
             </tr>`;
         });
-        html += `<tr style="background:#f5c6cb;font-weight:700;">
-            <td colspan="${isDep ? 7 : 8}" style="text-align:right;">Sub-total</td>
-            <td></td><td>${pTotal.toFixed(2)}</td>
-        </tr>`;
+        // html += `<tr style="background:#f5c6cb;font-weight:700;">
+        //     <td style="text-align:right;">Sub-total</td>
+        //     <td></td>
+        //     ${isDep ? "<td></td>" : ""}
+        //     <td>${pTotal.toFixed(2)}</td>
+        //     <td></td><td></td><td></td><td></td><td></td><td></td>
+        // </tr>`;
     }
     html += `</tbody></table></div>`;
 
@@ -314,16 +358,16 @@ function buildInlineHTML(data) {
     const totPay = (data.payments||[]).reduce((s,p) => s + parseFloat(p.total||0), 0);
     const bal    = totRec - totPay;
 
-    html += `<div style="margin-top:16px;padding:12px 18px;border-radius:10px;
-        background:${bal>=0?'#d4edda':'#f8d7da'};
-        border:1px solid ${bal>=0?'#c3e6cb':'#f5c6cb'};
-        display:flex;gap:40px;font-size:15px;font-weight:600;">
-        <span>Total Receipts: <strong>${totRec.toFixed(2)}</strong></span>
-        <span>Total Payments: <strong>${totPay.toFixed(2)}</strong></span>
-        <span style="color:${bal>=0?'#155724':'#721c24'};">
-            Balance: <strong>${bal.toFixed(2)}</strong>
-        </span>
-    </div>`;
+    // html += `<div style="margin-top:16px;padding:12px 18px;border-radius:10px;
+    //     background:${bal>=0?'#d4edda':'#f8d7da'};
+    //     border:1px solid ${bal>=0?'#c3e6cb':'#f5c6cb'};
+    //     display:flex;gap:40px;font-size:15px;font-weight:600;">
+    //     <span>Total Receipts: <strong>${totRec.toFixed(2)}</strong></span>
+    //     <span>Total Payments: <strong>${totPay.toFixed(2)}</strong></span>
+    //     <span style="color:${bal>=0?'#155724':'#721c24'};">
+    //         Balance: <strong>${bal.toFixed(2)}</strong>
+    //     </span>
+    // </div>`;
 
     return html;
 }
@@ -366,33 +410,32 @@ document.querySelectorAll(".row-download-btn").forEach(btn => {
                 let csv = "RECEIPTS\n";
 
                 if (data.receipts && data.receipts.length > 0) {
-                    csv += `Date,Ref,Type,Cash,Bank1,Bank2,Adjustment,Opening Balance,Amount`;
-                    csv += isDep ? "\n" : ",Interest,Principal\n";
+                    // Loans: include Interest. Deposits: no Interest.
+                    csv += isDep
+                        ? "Ref,Type,Total Amount,Principal,Opening Balance,Cash,Bank1,Bank2,Adjustment,Created At\n"
+                        : "Ref,Type,Total Amount,Interest,Principal,Opening Balance,Cash,Bank1,Bank2,Adjustment,Created At\n";
                     data.receipts.forEach(r => {
                         const tot = parseFloat(r.total_payment||0) ||
                             (parseFloat(r.cash||0)+parseFloat(r.bank1||0)+parseFloat(r.bank2||0)+
                              parseFloat(r.adjustment||r.adj||0)+parseFloat(r.opening_balance||0));
-                        csv += `"${fmtDate(r.created_at)}","${r.code||""}","${r.type_of_loan||""}",` +
-                               `"${parseFloat(r.cash||0).toFixed(2)}","${parseFloat(r.bank1||0).toFixed(2)}",` +
-                               `"${parseFloat(r.bank2||0).toFixed(2)}","${parseFloat(r.adjustment||r.adj||0).toFixed(2)}",` +
-                               `"${parseFloat(r.opening_balance||0).toFixed(2)}","${tot.toFixed(2)}"`;
-                        csv += isDep ? "\n" :
-                               `,"${parseFloat(r.paid_to_interest||0).toFixed(2)}","${parseFloat(r.paid_to_principal||0).toFixed(2)}"\n`;
+                        csv += `"${r.code||""}","${r.type_of_loan||""}","${tot.toFixed(2)}"`;
+                        csv += isDep
+                            ? `,"${parseFloat(r.paid_to_principal||0).toFixed(2)}","${parseFloat(r.opening_balance||0).toFixed(2)}","${parseFloat(r.cash||0).toFixed(2)}","${parseFloat(r.bank1||0).toFixed(2)}","${parseFloat(r.bank2||0).toFixed(2)}","${parseFloat(r.adjustment||r.adj||0).toFixed(2)}","${fmtDate(r.created_at)}"\n`
+                            : `,"${parseFloat(r.paid_to_interest||0).toFixed(2)}","${parseFloat(r.paid_to_principal||0).toFixed(2)}","${parseFloat(r.opening_balance||0).toFixed(2)}","${parseFloat(r.cash||0).toFixed(2)}","${parseFloat(r.bank1||0).toFixed(2)}","${parseFloat(r.bank2||0).toFixed(2)}","${parseFloat(r.adjustment||r.adj||0).toFixed(2)}","${fmtDate(r.created_at)}"\n`;
                     });
                 } else { csv += "No Receipts Found\n"; }
 
                 csv += "\nPAYMENTS\n";
                 if (data.payments && data.payments.length > 0) {
-                    csv += `Date,Ref,Cash,Bank1,Bank2,Adjustment,Opening Balance,Principal`;
-                    csv += isDep ? ",Total\n" : ",Interest,Total\n";
+                    // Loans: no Interest. Deposits: include Interest.
+                    csv += isDep
+                        ? "Ref,Principal,Interest,Total,Opening Balance,Cash,Bank1,Bank2,Adjustment,Created At\n"
+                        : "Ref,Principal,Total,Opening Balance,Cash,Bank1,Bank2,Adjustment,Created At\n";
                     data.payments.forEach(p => {
-                        csv += `"${fmtDate(p.created_at)}","${p.code||""}",` +
-                               `"${parseFloat(p.cash||0).toFixed(2)}","${parseFloat(p.bank1||0).toFixed(2)}",` +
-                               `"${parseFloat(p.bank2||0).toFixed(2)}","${parseFloat(p.adjustment||p.adj||0).toFixed(2)}",` +
-                               `"${parseFloat(p.opening_balance||0).toFixed(2)}","${parseFloat(p.principal||0).toFixed(2)}"`;
-                        csv += isDep ?
-                               `,"${parseFloat(p.total||0).toFixed(2)}"\n` :
-                               `,"${parseFloat(p.interest||0).toFixed(2)}","${parseFloat(p.total||0).toFixed(2)}"\n`;
+                        csv += `"${p.code||""}","${parseFloat(p.principal||0).toFixed(2)}"`;
+                        csv += isDep
+                            ? `,"${parseFloat(p.interest||0).toFixed(2)}","${parseFloat(p.total||0).toFixed(2)}","${parseFloat(p.opening_balance||0).toFixed(2)}","${parseFloat(p.cash||0).toFixed(2)}","${parseFloat(p.bank1||0).toFixed(2)}","${parseFloat(p.bank2||0).toFixed(2)}","${parseFloat(p.adjustment||p.adj||0).toFixed(2)}","${fmtDate(p.created_at)}"\n`
+                            : `,"${parseFloat(p.total||0).toFixed(2)}","${parseFloat(p.opening_balance||0).toFixed(2)}","${parseFloat(p.cash||0).toFixed(2)}","${parseFloat(p.bank1||0).toFixed(2)}","${parseFloat(p.bank2||0).toFixed(2)}","${parseFloat(p.adjustment||p.adj||0).toFixed(2)}","${fmtDate(p.created_at)}"\n`;
                     });
                 } else { csv += "No Payments Found\n"; }
 

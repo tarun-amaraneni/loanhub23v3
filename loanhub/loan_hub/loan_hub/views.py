@@ -3243,329 +3243,329 @@ def fetch_payments(request):
         'payments': data
     })
 
-from decimal import Decimal
-from django.shortcuts import render
-from openpyxl import load_workbook
-from .models import User, Loan
+# from decimal import Decimal
+# from django.shortcuts import render
+# from openpyxl import load_workbook
+# from .models import User, Loan
 
-# ---------------- UTILITY FUNCTIONS ----------------
-def clean(v):
-    return str(v).strip() if v not in [None, "", " "] else ""
+# # ---------------- UTILITY FUNCTIONS ----------------
+# def clean(v):
+#     return str(v).strip() if v not in [None, "", " "] else ""
 
-def num(v):
-    try:
-        return Decimal(v) if v not in [None, "", " "] else Decimal("0.00")
-    except:
-        return Decimal("0.00")
+# def num(v):
+#     try:
+#         return Decimal(v) if v not in [None, "", " "] else Decimal("0.00")
+#     except:
+#         return Decimal("0.00")
 
-def normalize_gen_no(v):
-    """
-    Accepts: 1, 1.0, CN0001
-    Returns clean string or ""
-    """
-    if v in [None, "", " "]:
-        return ""
+# def normalize_gen_no(v):
+#     """
+#     Accepts: 1, 1.0, CN0001
+#     Returns clean string or ""
+#     """
+#     if v in [None, "", " "]:
+#         return ""
 
-    val = str(v).strip()
-    if val.endswith(".0"):
-        val = val[:-2]
-    return val
+#     val = str(v).strip()
+#     if val.endswith(".0"):
+#         val = val[:-2]
+#     return val
 
-# ---------------- UPLOAD EXCEL (USERS + LOANS) ----------------
-def upload_excel(request):
-    inserted = {"Users": 0, "Loans": 0}
-    updated = {"Users": 0, "Loans": 0}
-    errors = []
+# # ---------------- UPLOAD EXCEL (USERS + LOANS) ----------------
+# def upload_excel(request):
+#     inserted = {"Users": 0, "Loans": 0}
+#     updated = {"Users": 0, "Loans": 0}
+#     errors = []
 
-    if request.method == "POST":
-        file = request.FILES.get("excel_file")
-        if not file:
-            return render(request, "upload_excel.html", {"error": "No file selected"})
+#     if request.method == "POST":
+#         file = request.FILES.get("excel_file")
+#         if not file:
+#             return render(request, "upload_excel.html", {"error": "No file selected"})
 
-        wb = load_workbook(file, data_only=True)
+#         wb = load_workbook(file, data_only=True)
 
-        # ================= USERS =================
-        if "Users" in wb.sheetnames:
-            ws = wb["Users"]
-            headers = [str(c.value).strip().lower().replace(" ", "_") for c in ws[1]]
+#         # ================= USERS =================
+#         if "Users" in wb.sheetnames:
+#             ws = wb["Users"]
+#             headers = [str(c.value).strip().lower().replace(" ", "_") for c in ws[1]]
 
-            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-                data = dict(zip(headers, row))
+#             for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+#                 data = dict(zip(headers, row))
 
-                name = clean(data.get("name"))
-                gen_no = normalize_gen_no(data.get("gen_no"))
-                mobile = clean(data.get("mobile"))
-                address = clean(data.get("address"))
+#                 name = clean(data.get("name"))
+#                 gen_no = normalize_gen_no(data.get("gen_no"))
+#                 mobile = clean(data.get("mobile"))
+#                 address = clean(data.get("address"))
 
-                if not name:
-                    errors.append(f"Users row {r}: Name is required")
-                    continue
+#                 if not name:
+#                     errors.append(f"Users row {r}: Name is required")
+#                     continue
 
-                try:
-                    # ---------- GEN NO PRESENT ----------
-                    if gen_no:
-                        user = User.objects.filter(code=gen_no).first()
+#                 try:
+#                     # ---------- GEN NO PRESENT ----------
+#                     if gen_no:
+#                         user = User.objects.filter(code=gen_no).first()
 
-                        if user:
-                            # Update ONLY mutable fields
-                            user.name = name
-                            user.Mobile = mobile
-                            user.Address = address
-                            user.save(update_fields=["name", "Mobile", "Address"])
-                            updated["Users"] += 1
-                        else:
-                            # Create new user with fixed code
-                            User.objects.create(
-                                code=gen_no,
-                                name=name,
-                                Mobile=mobile,
-                                Address=address
-                            )
-                            inserted["Users"] += 1
+#                         if user:
+#                             # Update ONLY mutable fields
+#                             user.name = name
+#                             user.Mobile = mobile
+#                             user.Address = address
+#                             user.save(update_fields=["name", "Mobile", "Address"])
+#                             updated["Users"] += 1
+#                         else:
+#                             # Create new user with fixed code
+#                             User.objects.create(
+#                                 code=gen_no,
+#                                 name=name,
+#                                 Mobile=mobile,
+#                                 Address=address
+#                             )
+#                             inserted["Users"] += 1
 
-                    # ---------- GEN NO MISSING ----------
-                    else:
-                        # Lookup by name (case-insensitive), get first match
-                        user = User.objects.filter(name__iexact=name).order_by("id").first()
+#                     # ---------- GEN NO MISSING ----------
+#                     else:
+#                         # Lookup by name (case-insensitive), get first match
+#                         user = User.objects.filter(name__iexact=name).order_by("id").first()
 
-                        if user:
-                            user.Mobile = mobile
-                            user.Address = address
-                            user.save(update_fields=["Mobile", "Address"])
-                            updated["Users"] += 1
-                        else:
-                            # Create new → signal generates gen_no
-                            User.objects.create(
-                                name=name,
-                                Mobile=mobile,
-                                Address=address
-                            )
-                            inserted["Users"] += 1
+#                         if user:
+#                             user.Mobile = mobile
+#                             user.Address = address
+#                             user.save(update_fields=["Mobile", "Address"])
+#                             updated["Users"] += 1
+#                         else:
+#                             # Create new → signal generates gen_no
+#                             User.objects.create(
+#                                 name=name,
+#                                 Mobile=mobile,
+#                                 Address=address
+#                             )
+#                             inserted["Users"] += 1
 
-                except Exception as e:
-                    errors.append(f"Users row {r}: {e}")
+#                 except Exception as e:
+#                     errors.append(f"Users row {r}: {e}")
 
-        # ================= LOANS (MTL/FDL/KVP) =================
-        if "Loans" in wb.sheetnames:
-            ws = wb["Loans"]
-            headers = [str(c.value).strip().lower().replace(" ", "_") for c in ws[1]]
+#         # ================= LOANS (MTL/FDL/KVP) =================
+#         if "Loans" in wb.sheetnames:
+#             ws = wb["Loans"]
+#             headers = [str(c.value).strip().lower().replace(" ", "_") for c in ws[1]]
 
-            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-                # Skip header/junk rows
-                if not row or not row[0] or str(row[0]).strip().upper() in ["LOANS", "NAME"]:
-                    continue
+#             for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+#                 # Skip header/junk rows
+#                 if not row or not row[0] or str(row[0]).strip().upper() in ["LOANS", "NAME"]:
+#                     continue
 
-                data = dict(zip(headers, row))
-                name = clean(data.get("name"))
-                type_of_loan = clean(data.get("type_of_loan")).upper()
-                code = clean(data.get("code"))
+#                 data = dict(zip(headers, row))
+#                 name = clean(data.get("name"))
+#                 type_of_loan = clean(data.get("type_of_loan")).upper()
+#                 code = clean(data.get("code"))
 
-                if not name or not type_of_loan:
-                    errors.append(f"Loans row {r}: Name or type_of_loan missing")
-                    continue
+#                 if not name or not type_of_loan:
+#                     errors.append(f"Loans row {r}: Name or type_of_loan missing")
+#                     continue
 
-                if type_of_loan not in ["MTL LOAN", "FDL LOAN", "KVP/NSC LOAN"]:
-                    errors.append(f"Loans row {r}: Invalid loan type '{type_of_loan}'")
-                    continue
+#                 if type_of_loan not in ["MTL LOAN", "FDL LOAN", "KVP/NSC LOAN"]:
+#                     errors.append(f"Loans row {r}: Invalid loan type '{type_of_loan}'")
+#                     continue
 
-                cash = num(data.get("cash"))
-                bank1 = num(data.get("bank1"))
-                bank2 = num(data.get("bank2"))
-                adj = num(data.get("adjustment"))
-                interest = num(data.get("interest"))
-                balance = num(data.get("balance"))
-                amount = cash + bank1 + bank2 + adj
+#                 cash = num(data.get("cash"))
+#                 bank1 = num(data.get("bank1"))
+#                 bank2 = num(data.get("bank2"))
+#                 adj = num(data.get("adjustment"))
+#                 interest = num(data.get("interest"))
+#                 balance = num(data.get("balance"))
+#                 amount = cash + bank1 + bank2 + adj
 
-                # ---------------- USER LOOKUP OR CREATE ----------------
-                user = User.objects.filter(name__iexact=name).order_by("id").first()
-                if not user:
-                    # Create new user → signal generates gen_no
-                    user = User.objects.create(name=name, Mobile="", Address="")
+#                 # ---------------- USER LOOKUP OR CREATE ----------------
+#                 user = User.objects.filter(name__iexact=name).order_by("id").first()
+#                 if not user:
+#                     # Create new user → signal generates gen_no
+#                     user = User.objects.create(name=name, Mobile="", Address="")
 
-                # ---------------- PAYLOAD ----------------
-                payload = {
-                    "gen_no": user.code,
-                    "name": name,
-                    "type_of_loan": type_of_loan,
-                    "amount": amount,
-                    "interest": interest,
-                    "balance": balance,
-                    "cash": str(cash),
-                    "bank1": str(bank1),
-                    "bank2": str(bank2),
-                    "adj": str(adj),
-                    "source": "-",
-                    "loan_status": "Active",
-                }
+#                 # ---------------- PAYLOAD ----------------
+#                 payload = {
+#                     "gen_no": user.code,
+#                     "name": name,
+#                     "type_of_loan": type_of_loan,
+#                     "amount": amount,
+#                     "interest": interest,
+#                     "balance": balance,
+#                     "cash": str(cash),
+#                     "bank1": str(bank1),
+#                     "bank2": str(bank2),
+#                     "adj": str(adj),
+#                     "source": "-",
+#                     "loan_status": "Active",
+#                 }
 
-                try:
-                    if code:
-                        # Update or create by literal code
-                        loan, created = Loan.objects.update_or_create(code=code, defaults=payload)
-                    else:
-                        # Create new loan → code auto-generated
-                        loan = Loan.objects.create(**payload)
-                        created = True
+#                 try:
+#                     if code:
+#                         # Update or create by literal code
+#                         loan, created = Loan.objects.update_or_create(code=code, defaults=payload)
+#                     else:
+#                         # Create new loan → code auto-generated
+#                         loan = Loan.objects.create(**payload)
+#                         created = True
 
-                    inserted["Loans"] += int(created)
-                    updated["Loans"] += int(not created)
+#                     inserted["Loans"] += int(created)
+#                     updated["Loans"] += int(not created)
 
-                except Exception as e:
-                    errors.append(f"Loans row {r}: {e}")
+#                 except Exception as e:
+#                     errors.append(f"Loans row {r}: {e}")
 
-        DEPOSIT_TYPES_ALLOWED = {
-            "FIXED DEPOSITS",
-            "THRIFT FUNDS",
-            "WELFARE COLLECTIONS",
-        }
+#         DEPOSIT_TYPES_ALLOWED = {
+#             "FIXED DEPOSITS",
+#             "THRIFT FUNDS",
+#             "WELFARE COLLECTIONS",
+#         }
 
-        if "Deposits" in wb.sheetnames:
-            ws = wb["Deposits"]
-            headers = [str(c.value).strip().lower().replace(" ", "_") for c in ws[1]]
+#         if "Deposits" in wb.sheetnames:
+#             ws = wb["Deposits"]
+#             headers = [str(c.value).strip().lower().replace(" ", "_") for c in ws[1]]
 
-            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+#             for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
 
-                if not row or not row[0]:
-                    continue
+#                 if not row or not row[0]:
+#                     continue
 
-                data = dict(zip(headers, row))
+#                 data = dict(zip(headers, row))
 
-                name = clean(data.get("name"))
-                type_of_loan = clean(data.get("type_of_loan")).upper()
-                code = normalize_gen_no(data.get("code"))
+#                 name = clean(data.get("name"))
+#                 type_of_loan = clean(data.get("type_of_loan")).upper()
+#                 code = normalize_gen_no(data.get("code"))
 
-                if not name or not type_of_loan:
-                    continue
+#                 if not name or not type_of_loan:
+#                     continue
 
-                if type_of_loan not in DEPOSIT_TYPES_ALLOWED:
-                    continue
+#                 if type_of_loan not in DEPOSIT_TYPES_ALLOWED:
+#                     continue
 
-                cash = num(data.get("cash"))
-                bank1 = num(data.get("bank1"))
-                bank2 = num(data.get("bank2"))
-                adj = num(data.get("adjustment"))
-                interest = num(data.get("interest"))
-                balance = num(data.get("balance"))
+#                 cash = num(data.get("cash"))
+#                 bank1 = num(data.get("bank1"))
+#                 bank2 = num(data.get("bank2"))
+#                 adj = num(data.get("adjustment"))
+#                 interest = num(data.get("interest"))
+#                 balance = num(data.get("balance"))
 
-                amount = cash + bank1 + bank2 + adj
+#                 amount = cash + bank1 + bank2 + adj
 
-                # ---------- USER ----------
-                user = User.objects.filter(name__iexact=name).order_by("id").first()
-                if not user:
-                    user = User.objects.create(name=name, Mobile="", Address="")
+#                 # ---------- USER ----------
+#                 user = User.objects.filter(name__iexact=name).order_by("id").first()
+#                 if not user:
+#                     user = User.objects.create(name=name, Mobile="", Address="")
 
-                payload = {
-                    "gen_no": user.code,
-                    "name": name,
-                    "type_of_loan": type_of_loan,
-                    "amount": amount,
-                    "interest": interest,
-                    "balance": balance,
-                    "cash": str(cash),
-                    "bank1": str(bank1),
-                    "bank2": str(bank2),
-                    "adj": str(adj),
-                    "source": "RECEIPT",   # ✅ CRITICAL FIX
-                    "loan_status": "Active",
-                }
+#                 payload = {
+#                     "gen_no": user.code,
+#                     "name": name,
+#                     "type_of_loan": type_of_loan,
+#                     "amount": amount,
+#                     "interest": interest,
+#                     "balance": balance,
+#                     "cash": str(cash),
+#                     "bank1": str(bank1),
+#                     "bank2": str(bank2),
+#                     "adj": str(adj),
+#                     "source": "RECEIPT",   # ✅ CRITICAL FIX
+#                     "loan_status": "Active",
+#                 }
 
-                try:
-                    if code:
-                        Loan.objects.update_or_create(code=code, defaults=payload)
-                        updated["Deposits"] += 1
-                    else:
-                        Loan.objects.create(**payload)
-                        inserted["Deposits"] += 1
+#                 try:
+#                     if code:
+#                         Loan.objects.update_or_create(code=code, defaults=payload)
+#                         updated["Deposits"] += 1
+#                     else:
+#                         Loan.objects.create(**payload)
+#                         inserted["Deposits"] += 1
 
-                except Exception as e:
-                    errors.append(f"Deposits row {r}: {e}")
+#                 except Exception as e:
+#                     errors.append(f"Deposits row {r}: {e}")
 
-        if "Others" in wb.sheetnames:
-            ws = wb["Others"]
+#         if "Others" in wb.sheetnames:
+#             ws = wb["Others"]
 
-            headers = [
-                str(c.value).strip().lower().replace(" ", "_")
-                if c.value else ""
-                for c in ws[1]
-            ]
+#             headers = [
+#                 str(c.value).strip().lower().replace(" ", "_")
+#                 if c.value else ""
+#                 for c in ws[1]
+#             ]
 
-            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+#             for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
 
-                # -------- SKIP EMPTY / JUNK ROWS --------
-                if not row or not row[0]:
-                    continue
+#                 # -------- SKIP EMPTY / JUNK ROWS --------
+#                 if not row or not row[0]:
+#                     continue
 
-                first_cell = str(row[0]).strip().upper()
-                if first_cell in ["OTHERS", "NAME"]:
-                    continue
+#                 first_cell = str(row[0]).strip().upper()
+#                 if first_cell in ["OTHERS", "NAME"]:
+#                     continue
 
-                data = dict(zip(headers, row))
+#                 data = dict(zip(headers, row))
 
-                name = clean(data.get("name"))
-                transaction_type = clean(data.get("transaction_type")).upper()
-                type_of_loan = clean(data.get("type_of_loan"))
-                code = clean(data.get("code"))
+#                 name = clean(data.get("name"))
+#                 transaction_type = clean(data.get("transaction_type")).upper()
+#                 type_of_loan = clean(data.get("type_of_loan"))
+#                 code = clean(data.get("code"))
 
-                if not name:
-                    errors.append(f"Others row {r}: Name is required")
-                    continue
+#                 if not name:
+#                     errors.append(f"Others row {r}: Name is required")
+#                     continue
 
-                if transaction_type not in ["RECEIPT", "PAYMENT"]:
-                    errors.append(
-                        f"Others row {r}: Invalid transaction type '{transaction_type}'"
-                    )
-                    continue
+#                 if transaction_type not in ["RECEIPT", "PAYMENT"]:
+#                     errors.append(
+#                         f"Others row {r}: Invalid transaction type '{transaction_type}'"
+#                     )
+#                     continue
 
-                # -------- USER LOOKUP OR CREATE --------
-                user = User.objects.filter(name__iexact=name).order_by("id").first()
-                if not user:
-                    user = User.objects.create(
-                        name=name,
-                        Mobile="",
-                        Address=""
-                    )
+#                 # -------- USER LOOKUP OR CREATE --------
+#                 user = User.objects.filter(name__iexact=name).order_by("id").first()
+#                 if not user:
+#                     user = User.objects.create(
+#                         name=name,
+#                         Mobile="",
+#                         Address=""
+#                     )
 
-                cash = num(data.get("cash"))
-                bank1 = num(data.get("bank1"))
-                bank2 = num(data.get("bank2"))
+#                 cash = num(data.get("cash"))
+#                 bank1 = num(data.get("bank1"))
+#                 bank2 = num(data.get("bank2"))
 
-                payload = {
-                    "gen_no": user.code,
-                    "transaction_type": transaction_type,
-                    "type_of_loan": type_of_loan,
-                    "cash": cash,
-                    "bank1": bank1,
-                    "bank2": bank2,
-                }
+#                 payload = {
+#                     "gen_no": user.code,
+#                     "transaction_type": transaction_type,
+#                     "type_of_loan": type_of_loan,
+#                     "cash": cash,
+#                     "bank1": bank1,
+#                     "bank2": bank2,
+#                 }
 
-                try:
-                    # -------- CASE 1: CODE PROVIDED --------
-                    if code:
-                        obj, created = OtherCashTransaction.objects.update_or_create(
-                            code=code,
-                            defaults=payload
-                        )
+#                 try:
+#                     # -------- CASE 1: CODE PROVIDED --------
+#                     if code:
+#                         obj, created = OtherCashTransaction.objects.update_or_create(
+#                             code=code,
+#                             defaults=payload
+#                         )
 
-                    # -------- CASE 2: CODE EMPTY --------
-                    else:
-                        # Always create new → RC / PM generated by signal
-                        obj = OtherCashTransaction.objects.create(**payload)
-                        created = True
+#                     # -------- CASE 2: CODE EMPTY --------
+#                     else:
+#                         # Always create new → RC / PM generated by signal
+#                         obj = OtherCashTransaction.objects.create(**payload)
+#                         created = True
 
-                    inserted["Others"] += int(created)
-                    updated["Others"] += int(not created)
+#                     inserted["Others"] += int(created)
+#                     updated["Others"] += int(not created)
 
-                except Exception as e:
-                    errors.append(f"Others row {r}: {e}")
+#                 except Exception as e:
+#                     errors.append(f"Others row {r}: {e}")
 
 
-        return render(request, "upload_excel.html", {
-            "inserted": inserted,
-            "updated": updated,
-            "errors": errors
-        })
+#         return render(request, "upload_excel.html", {
+#             "inserted": inserted,
+#             "updated": updated,
+#             "errors": errors
+#         })
 
-    return render(request, "upload_excel.html")
+#     return render(request, "upload_excel.html")
 
 from django.http import JsonResponse
 from .models import User
@@ -4064,59 +4064,26 @@ from django.shortcuts import get_object_or_404, redirect, render
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import datetime, date
 from .models import Loan, InterestRate
-
 def edit_loan(request, loan_id):
     loan = get_object_or_404(Loan, id=loan_id)
 
     if request.method == 'POST':
         loan.amount = Decimal(request.POST.get('amount', loan.amount))
+        loan.interest = Decimal(request.POST.get('interest', loan.interest or 0))  # ← take from form
         loan.cash = Decimal(request.POST.get('cash', loan.cash or 0))
         loan.bank1 = request.POST.get('bank1', '-')
         loan.bank2 = request.POST.get('bank2', '-')
         loan.adj = request.POST.get('adj', '-')
 
-        # Update date if provided
         date_input = request.POST.get('date')
         if date_input:
             loan.created_at = datetime.strptime(date_input, "%Y-%m-%d")
 
-        # Calculate interest if issue date is in the past
-        today = date.today()
-        start_date = loan.created_at.date() if isinstance(loan.created_at, datetime) else loan.created_at
-
-        if start_date < today:
-            try:
-                rate_obj = InterestRate.objects.get(Type_of_Receipt=loan.type_of_loan)
-                annual_rate = Decimal(rate_obj.interest) / Decimal('100')
-                days = (today - start_date).days
-                total_interest = (loan.amount * annual_rate * Decimal(days) / Decimal('365')).quantize(
-                    Decimal('0.01'), rounding=ROUND_HALF_UP
-                )
-                loan.interest = total_interest
-            except InterestRate.DoesNotExist:
-                loan.interest = 0  # fallback
-
         loan.save()
         return redirect('loans')
 
-    else:
-        # For GET requests, pre-calculate interest if past date
-        today = date.today()
-        start_date = loan.created_at.date() if isinstance(loan.created_at, datetime) else loan.created_at
-        if start_date < today:
-            try:
-                rate_obj = InterestRate.objects.get(Type_of_Receipt=loan.type_of_loan)
-                annual_rate = Decimal(rate_obj.interest) / Decimal('100')
-                days = (today - start_date).days
-                loan.interest = (loan.amount * annual_rate * Decimal(days) / Decimal('365')).quantize(
-                    Decimal('0.01'), rounding=ROUND_HALF_UP
-                )
-            except InterestRate.DoesNotExist:
-                loan.interest = 0
-
+    # GET — just pass the loan as-is, no recalculation
     return render(request, 'edit_loan.html', {'loan': loan})
-
-
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
@@ -4390,69 +4357,123 @@ from django.db.models import Sum
 from decimal import Decimal, InvalidOperation
 from .models import Loan, LoanRepayment
 
+from django.shortcuts import render, get_object_or_404, redirect
+from django.db.models import Sum
+from decimal import Decimal, InvalidOperation
+from .models import Loan, LoanRepayment
+import json
+from django.shortcuts import render, get_object_or_404, redirect
+from django.db.models import Sum
+from decimal import Decimal, InvalidOperation
+from .models import Loan, LoanRepayment
+import json
+
+EXPAND_SOURCE_TYPES = ['THRIFT FUNDS', 'WELFARE COLLECTIONS']
 
 def loan_repayment_list(request, loan_id):
-    # --------------------------------------------
-    # SELECTED LOAN (user clicked this)
-    # --------------------------------------------
     selected_loan = get_object_or_404(Loan, id=loan_id)
-
-    # --------------------------------------------
-    # FETCH ALL LOANS OF SAME GEN NO
-    # --------------------------------------------
     loans = Loan.objects.filter(gen_no=selected_loan.gen_no).order_by('-id')
 
     from_date = request.GET.get('from_date')
-    to_date = request.GET.get('to_date')
+    to_date   = request.GET.get('to_date')
+
+    # ── Handle source-entry edits / deletes BEFORE the loan loop ────────────
+    if request.method == 'POST':
+        for key in request.POST:
+            # DELETE a source entry:  delete_source_<loan_id>_<index>
+            if key.startswith('delete_source_'):
+                parts = key.split('_')          # ['delete','source','<lid>','<idx>']
+                src_loan_id = int(parts[2])
+                src_idx     = int(parts[3])
+                src_loan    = get_object_or_404(Loan, id=src_loan_id)
+                try:
+                    entries = json.loads(src_loan.source)
+                    entries.pop(src_idx)
+                    src_loan.source = json.dumps(entries)
+                    src_loan.save()
+                except Exception:
+                    pass
+                return redirect(request.get_full_path())
+
+            # SAVE a source entry:  save_source_<loan_id>_<index>
+            if key.startswith('save_source_'):
+                parts = key.split('_')          # ['save','source','<lid>','<idx>']
+                src_loan_id = int(parts[2])
+                src_idx     = int(parts[3])
+                src_loan    = get_object_or_404(Loan, id=src_loan_id)
+
+                def gd(name):
+                    try:
+                        return str(Decimal(request.POST.get(name, '0').strip() or '0'))
+                    except (InvalidOperation, TypeError):
+                        return '0'
+
+                prefix = f"src_{src_loan_id}_{src_idx}"
+                try:
+                    entries = json.loads(src_loan.source)
+                    entry   = entries[src_idx]
+
+                    new_cash  = gd(f"cash_{prefix}")
+                    new_bank1 = gd(f"bank1_{prefix}")
+                    new_bank2 = gd(f"bank2_{prefix}")
+                    new_adj   = gd(f"adj_{prefix}")
+                    new_ob    = gd(f"ob_{prefix}")
+                    new_online= gd(f"online_{prefix}")
+                    new_date  = request.POST.get(f"date_{prefix}", entry.get('date',''))
+
+                    entry['date']   = new_date
+                    entry['amount'] = str(
+                        Decimal(new_cash) + Decimal(new_bank1) +
+                        Decimal(new_bank2) + Decimal(new_adj)  +
+                        Decimal(new_ob)   + Decimal(new_online)
+                    )
+                    entry['breakdown'] = {
+                        'cash': new_cash, 'bank1': new_bank1,
+                        'bank2': new_bank2, 'adj': new_adj,
+                        'opening_balance': new_ob, 'online': new_online,
+                    }
+                    entries[src_idx] = entry
+                    src_loan.source  = json.dumps(entries)
+                    src_loan.save()
+                except Exception:
+                    pass
+                return redirect(request.get_full_path())
 
     loan_data = []
 
-    # ============================================================
-    # LOOP EACH LOAN (so we show multiple loan tables)
-    # ============================================================
     for loan in loans:
+        repayments = LoanRepayment.objects.filter(loan=loan).order_by('-created_at')
 
-        repayments = LoanRepayment.objects.filter(
-            loan=loan
-        ).order_by('-created_at')
-
-        # ---------------- DATE FILTER ----------------
         if from_date:
             repayments = repayments.filter(created_at__date__gte=from_date)
-
         if to_date:
             repayments = repayments.filter(created_at__date__lte=to_date)
 
-        # ---------------- POST: EDIT / DELETE ----------------
         if request.method == 'POST':
             for repayment in repayments:
-                save_btn = f"save_{repayment.code}"
+                save_btn   = f"save_{repayment.code}"
                 delete_btn = f"delete_{repayment.code}"
 
-                # ---------- DELETE ----------
                 if delete_btn in request.POST:
                     repayment.delete()
                     return redirect(request.get_full_path())
 
-                # ---------- EDIT ----------
                 if save_btn in request.POST:
-
                     def get_decimal(name):
                         try:
                             return Decimal(request.POST.get(name, '0').strip() or '0')
                         except (InvalidOperation, TypeError):
                             return Decimal('0')
 
-                    cash = get_decimal(f"cash_{repayment.code}")
-                    bank1 = get_decimal(f"bank1_{repayment.code}")
-                    bank2 = get_decimal(f"bank2_{repayment.code}")
-                    adj = get_decimal(f"adj_{repayment.code}")
+                    cash            = get_decimal(f"cash_{repayment.code}")
+                    bank1           = get_decimal(f"bank1_{repayment.code}")
+                    bank2           = get_decimal(f"bank2_{repayment.code}")
+                    adj             = get_decimal(f"adj_{repayment.code}")
                     opening_balance = get_decimal(f"opening_balance_{repayment.code}")
 
                     actual_payment = cash + bank1 + bank2 + adj
-                    total_payment = actual_payment + opening_balance
+                    total_payment  = actual_payment + opening_balance
 
-                    # ---------- RECALCULATE SPLIT ----------
                     previous = LoanRepayment.objects.filter(
                         loan=loan
                     ).exclude(id=repayment.id).aggregate(
@@ -4461,62 +4482,78 @@ def loan_repayment_list(request, loan_id):
                     )
 
                     total_paid_principal = previous['total_principal'] or Decimal('0')
-                    total_paid_interest = previous['total_interest'] or Decimal('0')
+                    total_paid_interest  = previous['total_interest']  or Decimal('0')
 
-                    loan_amount = loan.amount or Decimal('0')
+                    loan_amount   = loan.amount   or Decimal('0')
                     loan_interest = loan.interest or Decimal('0')
 
-                    remaining_principal = loan_amount - total_paid_principal
-                    remaining_interest = loan_interest - total_paid_interest
+                    remaining_principal = loan_amount   - total_paid_principal
+                    remaining_interest  = loan_interest - total_paid_interest
 
-                    paid_to_interest = min(remaining_interest, actual_payment)
-                    leftover = actual_payment - paid_to_interest
+                    paid_to_interest  = min(remaining_interest,  actual_payment)
+                    leftover          = actual_payment - paid_to_interest
                     paid_to_principal = min(remaining_principal, leftover)
-                    # ---------- SAVE ----------
-                    repayment.cash = cash
-                    repayment.bank1 = bank1
-                    repayment.bank2 = bank2
-                    repayment.adj = adj
+
+                    repayment.cash            = cash
+                    repayment.bank1           = bank1
+                    repayment.bank2           = bank2
+                    repayment.adj             = adj
                     repayment.opening_balance = opening_balance
-                    repayment.total_payment = total_payment
-                    repayment.paid_to_interest = paid_to_interest
+                    repayment.total_payment   = total_payment
+                    repayment.paid_to_interest  = paid_to_interest
                     repayment.paid_to_principal = paid_to_principal
                     repayment.save()
-
                     return redirect(request.get_full_path())
 
-        # ---------------- SUMMARY TOTALS PER LOAN ----------------
         totals = repayments.aggregate(
             total_cash=Sum('cash'),
             total_bank1=Sum('bank1'),
             total_bank2=Sum('bank2'),
             total_adj=Sum('adj'),
-            total_opening_balance=Sum('opening_balance'), 
+            total_opening_balance=Sum('opening_balance'),
             total_payment=Sum('total_payment'),
         )
 
+        source_rows = []
+        if loan.type_of_loan in EXPAND_SOURCE_TYPES and getattr(loan, 'source', None):
+            try:
+                entries = json.loads(loan.source)
+                for idx, entry in enumerate(entries):       # ← track index
+                    breakdown = entry.get('breakdown', {})
+                    entry_date_str = entry.get('date', '')
+                    if from_date and entry_date_str < from_date:
+                        continue
+                    if to_date and entry_date_str > to_date:
+                        continue
+                    source_rows.append({
+                        'idx':             idx,             # ← NEW
+                        'loan_id':         loan.id,         # ← NEW
+                        'date':            entry_date_str,
+                        'amount':          entry.get('amount', '0'),
+                        'cash':            breakdown.get('cash',            '0'),
+                        'bank1':           breakdown.get('bank1',           '0'),
+                        'bank2':           breakdown.get('bank2',           '0'),
+                        'adj':             breakdown.get('adj',             '0'),
+                        'opening_balance': breakdown.get('opening_balance', '0'),
+                        'online':          breakdown.get('online',          '0'),
+                        'is_source':       True,
+                    })
+            except Exception:
+                pass
+
         loan_data.append({
-            "loan": loan,
-            "repayments": repayments,
-            "totals": totals,
+            'loan':        loan,
+            'repayments':  repayments,
+            'totals':      totals,
+            'source_rows': source_rows,
         })
 
-    # ============================================================
-    # FINAL RENDER
-    # ============================================================
-    return render(
-        request,
-        'loan_repayment_list.html',
-        {
-            "loan_data": loan_data,
-            "gen_no": selected_loan.gen_no,
-            "from_date": from_date,
-            "to_date": to_date,
-        }
-    )
-
-
-
+    return render(request, 'loan_repayment_list.html', {
+        'loan_data':  loan_data,
+        'gen_no':     selected_loan.gen_no,
+        'from_date':  from_date,
+        'to_date':    to_date,
+    })
 
 def loan_repayment_listd(request, loan_id):
     loan = get_object_or_404(Loan, id=loan_id)
@@ -5433,7 +5470,6 @@ def submit_new_table(request):
 
 
 
-
 import json
 from decimal import Decimal, InvalidOperation
 from django.shortcuts import render, get_object_or_404
@@ -5445,9 +5481,11 @@ REPORT_DEPOSIT_TYPES = ['FIXED DEPOSITS', 'THRIFT FUNDS', 'WELFARE COLLECTIONS']
 REPORT_OTHER_TYPES   = ['ADMISSION FEES', 'OTHER RECEIPTS', 'CASH WITHDRAWALS']
 REPORT_ALL_TYPES     = REPORT_LOAN_TYPES + REPORT_DEPOSIT_TYPES + REPORT_OTHER_TYPES
 
+EXPAND_SOURCE_TYPES  = ['THRIFT FUNDS', 'WELFARE COLLECTIONS']
+
 
 def rpt_normalize(t):
-     return t.strip().upper().replace('_', ' ')
+    return t.strip().upper().replace('_', ' ')
 
 
 def rpt_safe_decimal(value):
@@ -5528,6 +5566,59 @@ def rpt_cash_book_swap():
     return payments, transactions   # (payments, receipts)
 
 
+def rpt_expand_receipts(receipts, selected_type):
+    """
+    For THRIFT FUNDS and WELFARE COLLECTIONS, replace each Loan object
+    in the receipts list with its individual source JSON entries,
+    exactly like the cash_book view's SourceEntry expansion.
+    """
+    if selected_type not in EXPAND_SOURCE_TYPES:
+        return receipts
+
+    expanded = []
+    for item in receipts:
+        if isinstance(item, Loan) and getattr(item, 'source', None):
+            try:
+                entries = json.loads(item.source)
+                for entry in entries:
+                    breakdown = entry.get('breakdown', {})
+
+                    # Build a lightweight dict mimicking what the row builder expects
+                    class ExpandedRow:
+                        pass
+
+                    row = ExpandedRow()
+                    row.loan        = item
+                    row.gen_no      = item.gen_no
+                    row.name        = item.name
+                    row.code        = item.code or str(item.id)
+                    row.type_of_loan = item.type_of_loan
+                    row.cash           = breakdown.get('cash',            '0')
+                    row.bank1          = breakdown.get('bank1',           '0')
+                    row.bank2          = breakdown.get('bank2',           '0')
+                    row.adj            = breakdown.get('adj',             '0')
+                    row.opening_balance = breakdown.get('opening_balance','0')
+                    row.amount         = entry.get('amount', '0')
+
+                    # Parse date
+                    date_str = entry.get('date', '')
+                    try:
+                        from datetime import datetime
+                        from django.utils import timezone
+                        naive_dt    = datetime.strptime(date_str, '%Y-%m-%d')
+                        row.created_at = timezone.make_aware(naive_dt)
+                    except Exception:
+                        row.created_at = item.created_at
+
+                    expanded.append(row)
+                continue  # skip the original Loan row
+            except Exception:
+                pass
+        expanded.append(item)
+
+    return expanded
+
+
 # ── Main report list view ─────────────────────────────────────────────────────
 def reports_list_view(request):
     report_type = rpt_normalize(request.GET.get('type', ''))
@@ -5567,13 +5658,17 @@ def reports_list_view(request):
     # ── RECEIPTS VIEW ─────────────────────────────────────────────────────────
     elif view_mode == 'receipts':
         filtered = [r for r in receipts if rpt_get_loan_type(r) == report_type]
+
+        # Expand source entries for THRIFT / WELFARE
+        filtered = rpt_expand_receipts(filtered, selected_type)
+
         for r in filtered:
             ln = r.loan if hasattr(r, 'loan') and r.loan else None
             rows.append({
                 'loan_id':         ln.id     if ln else getattr(r, 'id',     '-'),
-                'gen_no':          ln.gen_no if ln else getattr(r, 'gen_no', '-'),
-                'name':            ln.name   if ln else getattr(r, 'name',   '-'),
-                'ref':             ln.code   if ln else getattr(r, 'code',   '-'),
+                'gen_no':          getattr(r, 'gen_no', ln.gen_no if ln else '-'),
+                'name':            getattr(r, 'name',   ln.name   if ln else '-'),
+                'ref':             getattr(r, 'code',   ln.code   if ln else '-'),
                 'cash':            rpt_safe_decimal(getattr(r, 'cash',            0)),
                 'opening_balance': rpt_safe_decimal(getattr(r, 'opening_balance', 0)),
                 'bank1':           rpt_safe_decimal(getattr(r, 'bank1',           0)),
@@ -5718,3 +5813,627 @@ def loan_transactions_view(request, loan_id):
         'payments':   payments,
         'is_deposit': is_deposit,
     })
+
+
+
+
+
+from decimal import Decimal
+from django.shortcuts import render
+from openpyxl import load_workbook
+from .models import User, Loan, OtherCashTransaction
+
+
+# ---------------- UTILITY FUNCTIONS ----------------
+def clean(v):
+    if v in [None, "", " "]:
+        return ""
+    return str(v).strip().strip("'")
+
+def num(v):
+    try:
+        return Decimal(str(v).strip().strip("'")) if v not in [None, "", " "] else Decimal("0.00")
+    except:
+        return Decimal("0.00")
+
+def normalize_gen_no(v):
+    if v in [None, "", " "]:
+        return ""
+    val = str(v).strip().strip("'")
+    if val.endswith(".0"):
+        val = val[:-2]
+    return val
+
+def parse_headers(ws):
+    return [
+        str(c.value).strip().strip("'").lower().replace(" ", "_")
+        for c in ws[1]
+    ]
+
+
+# ---------------- UPLOAD EXCEL ----------------
+def upload_excel(request):
+    inserted = {"Users": 0, "Loans": 0, "Deposits": 0, "Others": 0}
+    updated  = {"Users": 0, "Loans": 0, "Deposits": 0, "Others": 0}
+    errors   = []
+
+    if request.method == "POST":
+        file = request.FILES.get("excel_file")
+        if not file:
+            return render(request, "upload_excel.html", {"error": "No file selected"})
+
+        wb = load_workbook(file, data_only=True)
+
+        # ===================== USERS =====================
+        # Columns : code | name | Mobile | Address
+        # Rules   :
+        #   - name is the ONLY mandatory field
+        #   - code present → use as-is (update if exists, create with that code if not)
+        #   - code missing → signal auto-generates on save
+        if "Users" in wb.sheetnames:
+            ws      = wb["Users"]
+            headers = parse_headers(ws)
+
+            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+                if not any(row):
+                    continue
+
+                data    = dict(zip(headers, row))
+                name    = clean(data.get("name"))
+                code    = normalize_gen_no(data.get("code"))
+                mobile  = clean(data.get("mobile"))
+                address = clean(data.get("address"))
+
+                if not name:
+                    errors.append(f"Users row {r}: Name is required")
+                    continue
+
+                try:
+                    if code:
+                        # Code provided → use as-is
+                        user = User.objects.filter(code=code).first()
+                        if user:
+                            user.name    = name
+                            user.Mobile  = mobile
+                            user.Address = address
+                            user.save(update_fields=["name", "Mobile", "Address"])
+                            updated["Users"] += 1
+                        else:
+                            User.objects.create(
+                                code=code,
+                                name=name,
+                                Mobile=mobile,
+                                Address=address,
+                            )
+                            inserted["Users"] += 1
+                    else:
+                        # No code → lookup by name; create if not found (signal generates CN####)
+                        user = User.objects.filter(name__iexact=name).order_by("id").first()
+                        if user:
+                            user.Mobile  = mobile
+                            user.Address = address
+                            user.save(update_fields=["Mobile", "Address"])
+                            updated["Users"] += 1
+                        else:
+                            User.objects.create(
+                                name=name,
+                                Mobile=mobile,
+                                Address=address,
+                            )
+                            inserted["Users"] += 1
+
+                except Exception as e:
+                    errors.append(f"Users row {r}: {e}")
+
+        # ===================== LOANS =====================
+        # Columns : created_at | gen_no | name | code | type_of_loan | balance | interest
+        # Rules   :
+        #   - name is mandatory
+        #   - gen_no present  → use as-is on loan record
+        #   - gen_no missing  → look up user by name; create user if not found (signal → CN####)
+        #   - loan code present  → update_or_create by that code
+        #   - loan code missing  → create new (Loan.save() generates prefix code)
+        LOAN_TYPES = {"MTL LOAN", "FDL LOAN", "KVP/NSC LOAN"}
+
+        if "Loans" in wb.sheetnames:
+            ws      = wb["Loans"]
+            headers = parse_headers(ws)
+
+            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+                if not any(row):
+                    continue
+
+                data         = dict(zip(headers, row))
+                name         = clean(data.get("name"))
+                gen_no       = normalize_gen_no(data.get("gen_no"))
+                code         = normalize_gen_no(data.get("code"))
+                type_of_loan = clean(data.get("type_of_loan")).upper()
+                balance      = num(data.get("balance"))
+                interest     = num(data.get("interest"))
+
+                if not name:
+                    errors.append(f"Loans row {r}: Name is required")
+                    continue
+
+                if not type_of_loan:
+                    errors.append(f"Loans row {r}: type_of_loan is required")
+                    continue
+
+                if type_of_loan not in LOAN_TYPES:
+                    errors.append(f"Loans row {r}: Invalid loan type '{type_of_loan}'")
+                    continue
+
+                try:
+                    # ---- Resolve gen_no / user ----
+                    if gen_no:
+                        # gen_no given → use as-is; ensure user exists
+                        user = User.objects.filter(code=gen_no).first()
+                        if not user:
+                            user = User.objects.create(name=name, Mobile="", Address="")
+                            # signal fires → user.code = CN####
+                            # but gen_no was explicitly provided, so keep it as given
+                    else:
+                        # No gen_no → derive from user
+                        user = User.objects.filter(name__iexact=name).order_by("id").first()
+                        if not user:
+                            user = User.objects.create(name=name, Mobile="", Address="")
+                        user.refresh_from_db()   # ensure signal-generated code is loaded
+                        gen_no = user.code
+
+                    payload = {
+                        "gen_no":       gen_no,
+                        "name":         name,
+                        "type_of_loan": type_of_loan,
+                        "amount":       balance,   # amount is required; use balance as amount
+                        "opening_balance":  balance,
+                        "interest":     interest,
+                        "loan_status":  "Active",
+                        "source":       "-",
+                        "is_opening_entry": True,
+                    }
+
+                    if code:
+                        # Update existing loan by code
+                        loan, created = Loan.objects.update_or_create(
+                            code=code, defaults=payload
+                        )
+                    else:
+                        # Create new → Loan.save() generates prefix code (MTL####, FDL####, etc.)
+                        loan    = Loan.objects.create(**payload)
+                        created = True
+
+                    inserted["Loans"] += int(created)
+                    updated["Loans"]  += int(not created)
+
+                except Exception as e:
+                    errors.append(f"Loans row {r}: {e}")
+
+        # ===================== DEPOSITS =====================
+        # Columns : created_at | gen_no | name | code | type_of_loan | balance | interest
+        # Same gen_no / code logic as Loans; source hardcoded to RECEIPT
+        DEPOSIT_TYPES = {"FIXED DEPOSITS", "THRIFT FUNDS", "WELFARE COLLECTIONS"}
+
+        if "Deposits" in wb.sheetnames:
+            ws      = wb["Deposits"]
+            headers = parse_headers(ws)
+
+            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+                if not any(row):
+                    continue
+
+                data         = dict(zip(headers, row))
+                name         = clean(data.get("name"))
+                gen_no       = normalize_gen_no(data.get("gen_no"))
+                code         = normalize_gen_no(data.get("code"))
+                type_of_loan = clean(data.get("type_of_loan")).upper()
+                balance      = num(data.get("balance"))
+                interest     = num(data.get("interest"))
+
+                if not name:
+                    errors.append(f"Deposits row {r}: Name is required")
+                    continue
+
+                if not type_of_loan:
+                    errors.append(f"Deposits row {r}: type_of_loan is required")
+                    continue
+
+                if type_of_loan not in DEPOSIT_TYPES:
+                    errors.append(f"Deposits row {r}: Invalid deposit type '{type_of_loan}'")
+                    continue
+
+                try:
+                    # ---- Resolve gen_no / user ----
+                    if gen_no:
+                        user = User.objects.filter(code=gen_no).first()
+                        if not user:
+                            user = User.objects.create(name=name, Mobile="", Address="")
+                    else:
+                        user = User.objects.filter(name__iexact=name).order_by("id").first()
+                        if not user:
+                            user = User.objects.create(name=name, Mobile="", Address="")
+                        user.refresh_from_db()
+                        gen_no = user.code
+
+                    payload = {
+                        "gen_no":       gen_no,
+                        "name":         name,
+                        "type_of_loan": type_of_loan,
+                        "amount":       balance,   # amount is required field
+                        "opening_balance":  balance,
+                        "interest":     interest,
+                        "source":       "RECEIPT",
+                        "loan_status":  "Active",
+                        "is_opening_entry": True,
+                    }
+
+                    if code:
+                        _, created = Loan.objects.update_or_create(
+                            code=code, defaults=payload
+                        )
+                    else:
+                        Loan.objects.create(**payload)
+                        created = True
+
+                    inserted["Deposits"] += int(created)
+                    updated["Deposits"]  += int(not created)
+
+                except Exception as e:
+                    errors.append(f"Deposits row {r}: {e}")
+
+        # ===================== OTHERS =====================
+        # Columns : transaction_type | gen_no | name | code | type_of_loan | cash | bank1 | bank2
+        # Rules   :
+        #   - name is mandatory
+        #   - transaction_type must be RECEIPT or PAYMENT
+        #   - gen_no / code same logic as above
+        if "Others" in wb.sheetnames:
+            ws      = wb["Others"]
+            headers = parse_headers(ws)
+
+            for r, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+                if not any(row):
+                    continue
+
+                first_cell = str(row[0]).strip().upper()
+                if first_cell in ["OTHERS", "NAME"]:
+                    continue
+
+                data             = dict(zip(headers, row))
+                name             = clean(data.get("name"))
+                transaction_type = clean(data.get("transaction_type")).upper()
+                type_of_loan     = clean(data.get("type_of_loan"))
+                gen_no           = normalize_gen_no(data.get("gen_no"))
+                code             = normalize_gen_no(data.get("code"))
+                cash             = num(data.get("cash"))
+                bank1            = num(data.get("bank1"))
+                bank2            = num(data.get("bank2"))
+
+                if not name:
+                    errors.append(f"Others row {r}: Name is required")
+                    continue
+
+                if transaction_type not in ["RECEIPT", "PAYMENT"]:
+                    errors.append(f"Others row {r}: Invalid transaction type '{transaction_type}'")
+                    continue
+
+                try:
+                    # ---- Resolve gen_no / user ----
+                    if gen_no:
+                        user = User.objects.filter(code=gen_no).first()
+                        if not user:
+                            user = User.objects.create(name=name, Mobile="", Address="")
+                    else:
+                        user = User.objects.filter(name__iexact=name).order_by("id").first()
+                        if not user:
+                            user = User.objects.create(name=name, Mobile="", Address="")
+                        user.refresh_from_db()
+                        gen_no = user.code
+
+                    payload = {
+                        "gen_no":           gen_no,
+                        "name":             name,
+                        "transaction_type": transaction_type,
+                        "type_of_loan":     type_of_loan,
+                        "cash":             cash,
+                        "bank1":            bank1,
+                        "bank2":            bank2,
+                    }
+
+                    if code:
+                        obj, created = OtherCashTransaction.objects.update_or_create(
+                            code=code, defaults=payload
+                        )
+                    else:
+                        obj     = OtherCashTransaction.objects.create(**payload)
+                        created = True
+
+                    inserted["Others"] += int(created)
+                    updated["Others"]  += int(not created)
+
+                except Exception as e:
+                    errors.append(f"Others row {r}: {e}")
+
+        return render(request, "upload_excel.html", {
+            "inserted": inserted,
+            "updated":  updated,
+            "errors":   errors,
+        })
+
+    return render(request, "upload_excel.html")
+
+
+    # views.py
+
+import io
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+from django.http import HttpResponse
+
+
+def download_sample_excel(request):
+    wb = Workbook()
+
+    # ─── COMMON STYLES ───
+    def header_style(color):
+        return {
+            "font": Font(bold=True, color="FFFFFF", name="Arial", size=10),
+            "fill": PatternFill("solid", start_color=color),
+            "alignment": Alignment(horizontal="center", vertical="center"),
+            "border": Border(
+                left=Side(style="thin", color="CCCCCC"),
+                right=Side(style="thin", color="CCCCCC"),
+                top=Side(style="thin", color="CCCCCC"),
+                bottom=Side(style="thin", color="CCCCCC"),
+            )
+        }
+
+    def data_border():
+        s = Side(style="thin", color="DDDDDD")
+        return Border(left=s, right=s, top=s, bottom=s)
+
+    def apply_header(ws, cols, color):
+        s = header_style(color)
+        for col in range(1, cols + 1):
+            c = ws.cell(row=1, column=col)
+            for attr, val in s.items():
+                setattr(c, attr, val)
+        ws.row_dimensions[1].height = 24
+
+    def apply_data_rows(ws, start, end, ncols):
+        alt = PatternFill("solid", start_color="F5F5F5")
+        for r in range(start, end + 1):
+            for col in range(1, ncols + 1):
+                c = ws.cell(row=r, column=col)
+                c.border = data_border()
+                c.alignment = Alignment(horizontal="left", vertical="center")
+                if r % 2 == 0:
+                    c.fill = alt
+            ws.row_dimensions[r].height = 18
+
+    def rule_row(ws, row, text, ncols, color="FF0000"):
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=ncols)
+        c = ws.cell(row=row, column=1)
+        c.value = text
+        c.font  = Font(italic=True, color=color, name="Arial", size=9)
+        c.alignment = Alignment(horizontal="left", vertical="center")
+        ws.row_dimensions[row].height = 15
+
+    def section_title(ws, row, text, ncols, bg="1F3864"):
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=ncols)
+        c = ws.cell(row=row, column=1)
+        c.value = text
+        c.font  = Font(bold=True, color="FFFFFF", name="Arial", size=11)
+        c.fill  = PatternFill("solid", start_color=bg)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[row].height = 28
+
+    def set_widths(ws, widths):
+        for i, w in enumerate(widths, 1):
+            ws.column_dimensions[get_column_letter(i)].width = w
+
+    # ══════════════════════════════════════════════════════
+    #  SHEET 0 – READ ME
+    # ══════════════════════════════════════════════════════
+    ws_info = wb.active
+    ws_info.title = "READ ME"
+    ws_info.sheet_properties.tabColor = "C00000"
+
+    section_title(ws_info, 1, "BULK UPLOAD — INSTRUCTIONS & RULES", 3, "1F3864")
+
+    rules = [
+        ("", "", ""),
+        ("SHEET", "COLUMN", "RULE"),
+        ("", "", ""),
+        ("USERS",    "name",             "✅ MANDATORY — row is skipped if empty"),
+        ("USERS",    "code",             "Optional. If provided → used as-is (CN0001). If blank → system auto-generates (CN0001, CN0002 …)"),
+        ("USERS",    "Mobile",           "Optional. Leave blank if unknown."),
+        ("USERS",    "Address",          "Optional. Leave blank if unknown."),
+        ("", "", ""),
+        ("LOANS",    "name",             "✅ MANDATORY — row is skipped if empty"),
+        ("LOANS",    "type_of_loan",     "✅ MANDATORY — must be exactly one of:  MTL LOAN  |  FDL LOAN  |  KVP/NSC LOAN"),
+        ("LOANS",    "gen_no",           "Optional. If provided → used as-is on the loan. If blank → looked up / created from name."),
+        ("LOANS",    "code",             "Optional. If provided → updates that existing loan. If blank → new loan created (MTL0001, FDL0001 …)"),
+        ("LOANS",    "balance",          "Optional. Inserted as opening_balance on the loan record."),
+        ("LOANS",    "interest",         "Optional. Interest accrued."),
+        ("LOANS",    "created_at",       "Optional. Date of loan (YYYY-MM-DD). Leave blank to use today."),
+        ("", "", ""),
+        ("DEPOSITS", "name",             "✅ MANDATORY — row is skipped if empty"),
+        ("DEPOSITS", "type_of_loan",     "✅ MANDATORY — must be exactly one of:  FIXED DEPOSITS  |  THRIFT FUNDS  |  WELFARE COLLECTIONS"),
+        ("DEPOSITS", "gen_no",           "Same rule as Loans gen_no above."),
+        ("DEPOSITS", "code",             "Same rule as Loans code above. Auto-prefix: FD####, TF####, WC####"),
+        ("DEPOSITS", "balance",          "Optional. Inserted as opening_balance."),
+        ("DEPOSITS", "interest",         "Optional."),
+        ("", "", ""),
+        ("OTHERS",   "name",             "✅ MANDATORY"),
+        ("OTHERS",   "transaction_type", "✅ MANDATORY — must be exactly:  RECEIPT  or  PAYMENT"),
+        ("OTHERS",   "type_of_loan",     "Optional. Description of the transaction."),
+        ("OTHERS",   "gen_no",           "Same rule as Loans gen_no above."),
+        ("OTHERS",   "code",             "Same rule as Loans code above. Auto-prefix: RC####, PM####"),
+        ("OTHERS",   "cash",             "Optional. Cash amount."),
+        ("OTHERS",   "bank1",            "Optional. Bank 1 amount."),
+        ("OTHERS",   "bank2",            "Optional. Bank 2 amount."),
+        ("", "", ""),
+        ("⚠️ GENERAL", "—", "Do NOT rename sheet tabs. Sheets must be named:  Users  |  Loans  |  Deposits  |  Others"),
+        ("⚠️ GENERAL", "—", "Do NOT add extra columns. Extra columns are ignored."),
+        ("⚠️ GENERAL", "—", "Do NOT change header row text. Headers must match exactly (case-insensitive)."),
+        ("⚠️ GENERAL", "—", "Rows with no data are automatically skipped."),
+    ]
+
+    hrow = 4
+    for col, label in enumerate(["SHEET", "COLUMN", "RULE"], start=1):
+        c = ws_info.cell(hrow, col, label)
+        c.fill      = PatternFill("solid", start_color="2F5496")
+        c.font      = Font(bold=True, color="FFFFFF", name="Arial", size=10)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border    = data_border()
+    ws_info.row_dimensions[hrow].height = 22
+
+    sheet_colors = {
+        "USERS": "C6EFCE", "LOANS": "DDEBF7",
+        "DEPOSITS": "FFF2CC", "OTHERS": "FCE4D6",
+        "⚠️ GENERAL": "FFE0E0", "": "FFFFFF",
+    }
+    text_colors = {
+        "USERS": "375623", "LOANS": "1F3864",
+        "DEPOSITS": "7F6000", "OTHERS": "843C0C",
+        "⚠️ GENERAL": "C00000", "": "000000",
+    }
+
+    for i, (sheet, col, rule) in enumerate(rules, start=hrow + 1):
+        bg  = sheet_colors.get(sheet, "FFFFFF")
+        txt = text_colors.get(sheet, "000000")
+        for j, val in enumerate([sheet, col, rule], start=1):
+            c = ws_info.cell(i, j, val)
+            c.fill      = PatternFill("solid", start_color=bg)
+            c.font      = Font(color=txt, name="Arial", size=9, bold=(j == 1 and sheet != ""))
+            c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+            c.border    = data_border()
+        ws_info.row_dimensions[i].height = 30
+
+    ws_info.column_dimensions["A"].width = 16
+    ws_info.column_dimensions["B"].width = 20
+    ws_info.column_dimensions["C"].width = 80
+    ws_info.freeze_panes = "A5"
+
+    # ══════════════════════════════════════════════════════
+    #  SHEET 1 – Users
+    # ══════════════════════════════════════════════════════
+    ws_u = wb.create_sheet("Users")
+    ws_u.sheet_properties.tabColor = "375623"
+    ws_u.append(["code", "name", "Mobile", "Address"])
+    apply_header(ws_u, 4, "375623")
+
+    users = [
+        ("CN0001", "Ravi Kumar",   "9876543210", "Hyderabad"),
+        ("CN0002", "Anita Sharma", "9123456780", "Mumbai"),
+        ("",       "Suresh Babu",  "9988776655", "Chennai"),
+        ("",       "Priya Nair",   "",           "Bangalore"),
+        ("",       "Mohan Das",    "",           ""),
+    ]
+    for row in users: ws_u.append(list(row))
+    apply_data_rows(ws_u, 2, len(users) + 1, 4)
+
+    nr = len(users) + 3
+    rule_row(ws_u, nr,   "★ RULES :", 4, "1F3864")
+    rule_row(ws_u, nr+1, "  • name is the ONLY mandatory field.", 4)
+    rule_row(ws_u, nr+2, "  • code provided (e.g. CN0001) → used as-is. If that code exists → update. If not → create with that code.", 4)
+    rule_row(ws_u, nr+3, "  • code blank → system auto-generates next available CN#### code.", 4)
+    rule_row(ws_u, nr+4, "  • Mobile & Address are optional.", 4)
+    set_widths(ws_u, [14, 24, 16, 30])
+    ws_u.freeze_panes = "A2"
+
+    # ══════════════════════════════════════════════════════
+    #  SHEET 2 – Loans
+    # ══════════════════════════════════════════════════════
+    ws_l = wb.create_sheet("Loans")
+    ws_l.sheet_properties.tabColor = "1F3864"
+    ws_l.append(["created_at", "gen_no", "name", "code", "type_of_loan", "balance", "interest"])
+    apply_header(ws_l, 7, "1F3864")
+
+    loans = [
+        ("2024-01-10", "CN0001", "Ravi Kumar",   "MTL0001", "MTL LOAN",     50000, 2500),
+        ("2024-02-15", "CN0002", "Anita Sharma", "",        "FDL LOAN",     75000, 3750),
+        ("",           "",       "Suresh Babu",  "",        "KVP/NSC LOAN", 30000, 1500),
+        ("2024-03-20", "",       "Priya Nair",   "FDL0004", "FDL LOAN",     20000,  800),
+        ("",           "",       "New Member",   "",        "MTL LOAN",     10000,  500),
+    ]
+    for row in loans: ws_l.append(list(row))
+    apply_data_rows(ws_l, 2, len(loans) + 1, 7)
+
+    nr = len(loans) + 3
+    rule_row(ws_l, nr,   "★ RULES :", 7, "1F3864")
+    rule_row(ws_l, nr+1, "  • name and type_of_loan are MANDATORY.", 7)
+    rule_row(ws_l, nr+2, "  • type_of_loan must be exactly:  MTL LOAN  |  FDL LOAN  |  KVP/NSC LOAN", 7, "C00000")
+    rule_row(ws_l, nr+3, "  • gen_no provided → used as-is.  gen_no blank → derived from user lookup by name.", 7)
+    rule_row(ws_l, nr+4, "  • code provided → updates existing loan.  code blank → new loan created. Auto-prefix: MTL####, FDL####, KVP####", 7)
+    rule_row(ws_l, nr+5, "  • balance is stored as opening_balance on the record.", 7)
+    set_widths(ws_l, [14, 12, 24, 12, 18, 12, 12])
+    ws_l.freeze_panes = "A2"
+
+    # ══════════════════════════════════════════════════════
+    #  SHEET 3 – Deposits
+    # ══════════════════════════════════════════════════════
+    ws_d = wb.create_sheet("Deposits")
+    ws_d.sheet_properties.tabColor = "7F6000"
+    ws_d.append(["created_at", "gen_no", "name", "code", "type_of_loan", "balance", "interest"])
+    apply_header(ws_d, 7, "7F6000")
+
+    deposits = [
+        ("2024-01-05", "CN0001", "Ravi Kumar",    "FD0001", "FIXED DEPOSITS",      100000, 7000),
+        ("2024-02-10", "CN0002", "Anita Sharma",  "",       "THRIFT FUNDS",          20000, 1000),
+        ("",           "",       "Suresh Babu",   "",       "WELFARE COLLECTIONS",    5000,  200),
+        ("2024-03-01", "",       "Priya Nair",    "FD0004", "FIXED DEPOSITS",         80000, 5600),
+        ("",           "",       "New Depositor", "",       "THRIFT FUNDS",           15000,  750),
+    ]
+    for row in deposits: ws_d.append(list(row))
+    apply_data_rows(ws_d, 2, len(deposits) + 1, 7)
+
+    nr = len(deposits) + 3
+    rule_row(ws_d, nr,   "★ RULES :", 7, "1F3864")
+    rule_row(ws_d, nr+1, "  • name and type_of_loan are MANDATORY.", 7)
+    rule_row(ws_d, nr+2, "  • type_of_loan must be exactly:  FIXED DEPOSITS  |  THRIFT FUNDS  |  WELFARE COLLECTIONS", 7, "C00000")
+    rule_row(ws_d, nr+3, "  • gen_no / code logic identical to Loans sheet.", 7)
+    rule_row(ws_d, nr+4, "  • balance is stored as opening_balance on the record.", 7)
+    rule_row(ws_d, nr+5, "  • source is automatically set to RECEIPT — do not add a source column.", 7)
+    set_widths(ws_d, [14, 12, 24, 12, 24, 12, 12])
+    ws_d.freeze_panes = "A2"
+
+    # ══════════════════════════════════════════════════════
+    #  SHEET 4 – Others
+    # ══════════════════════════════════════════════════════
+    ws_o = wb.create_sheet("Others")
+    ws_o.sheet_properties.tabColor = "843C0C"
+    ws_o.append(["transaction_type", "gen_no", "name", "code", "type_of_loan", "cash", "bank1", "bank2"])
+    apply_header(ws_o, 8, "843C0C")
+
+    others = [
+        ("RECEIPT", "CN0001", "Ravi Kumar",   "RC0001", "ADMISSION FEES",   500,  0,    0),
+        ("PAYMENT", "CN0002", "Anita Sharma", "",       "SALARY PAID",      0,    5000, 0),
+        ("RECEIPT", "",       "Suresh Babu",  "",       "OTHER RECEIPTS",   200,  300,  0),
+        ("PAYMENT", "",       "Priya Nair",   "PM0004", "OFFICE EXPENSES",  0,    0,    1500),
+        ("RECEIPT", "",       "New Person",   "",       "OTHER RECEIPTS",   1000, 0,    0),
+    ]
+    for row in others: ws_o.append(list(row))
+    apply_data_rows(ws_o, 2, len(others) + 1, 8)
+
+    nr = len(others) + 3
+    rule_row(ws_o, nr,   "★ RULES :", 8, "1F3864")
+    rule_row(ws_o, nr+1, "  • name and transaction_type are MANDATORY.", 8)
+    rule_row(ws_o, nr+2, "  • transaction_type must be exactly:  RECEIPT  or  PAYMENT", 8, "C00000")
+    rule_row(ws_o, nr+3, "  • gen_no / code same logic as Loans. Auto-prefix: RC#### for Receipt, PM#### for Payment.", 8)
+    rule_row(ws_o, nr+4, "  • amount is auto-calculated as cash + bank1 + bank2 — do not add an amount column.", 8)
+    set_widths(ws_o, [18, 12, 24, 12, 22, 10, 10, 10])
+    ws_o.freeze_panes = "A2"
+
+    # ── Stream as download ──
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = 'attachment; filename="bulk_upload_template.xlsx"'
+    return response

@@ -2,210 +2,118 @@
 {% block content %}
 
 <style>
-    /* 🔥 EXACT SAME FIX AS WORKING PAGE */
-    .main-content {
-        height: auto !important;
-        overflow: visible !important;
-    }
+    .main-content { height: auto !important; overflow: visible !important; }
+    html, body { height: auto; overflow-y: auto; }
 
-    html, body {
-        height: auto;
-        overflow-y: auto;
-    }
-
-    /* ===== BUTTONS ===== */
     .mtl-btn-blue {
-        padding: 6px 14px;
-        border-radius: 8px;
-        border: none;
-        font-weight: 600;
-        cursor: pointer;
-        background: #2563eb;
-        color: #fff;
-        text-decoration: none;
-        display: inline-block;
+        padding: 6px 14px; border-radius: 8px; border: none;
+        font-weight: 600; cursor: pointer; background: #2563eb;
+        color: #fff; text-decoration: none; display: inline-block;
     }
     .mtl-btn-blue:hover { background: #1d4ed8; }
-
     .mtl-btn-green {
-        padding: 6px 14px;
-        border-radius: 8px;
-        border: none;
-        font-weight: 600;
-        cursor: pointer;
-        background: #16a34a;
-        color: #fff;
+        padding: 6px 14px; border-radius: 8px; border: none;
+        font-weight: 600; cursor: pointer; background: #16a34a; color: #fff;
     }
     .mtl-btn-green:hover { background: #15803d; }
-
     .mtl-btn-red {
-        padding: 6px 14px;
-        border-radius: 8px;
-        border: none;
-        font-weight: 600;
-        cursor: pointer;
-        background: #dc2626;
-        color: #fff;
+        padding: 6px 14px; border-radius: 8px; border: none;
+        font-weight: 600; cursor: pointer; background: #dc2626; color: #fff;
     }
     .mtl-btn-red:hover { background: #b91c1c; }
 
-    /* ===== PAGE WRAPPER ===== */
     .mtl-wrapper {
         padding: 20px 30px 60px 30px;
         font-family: Arial, sans-serif;
         background: #f5f5f5;
         min-height: 100vh;
     }
-
-    /* ===== LOAN HEADER BAR ===== */
     .mtl-loan-header {
         background: linear-gradient(135deg, #1e3a8a, #2563eb);
-        color: #fff;
-        padding: 8px 12px;
-        border-radius: 10px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin: 18px 0 8px 0;
+        color: #fff; padding: 8px 12px; border-radius: 10px;
+        display: flex; justify-content: space-between;
+        align-items: center; margin: 18px 0 8px 0;
     }
-
     .mtl-loan-header-left {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-
     .mtl-loan-type { margin: 0; font-size: 13px; font-weight: 400; }
     .mtl-divider { opacity: .5; }
-
     .mtl-badge {
         background: rgba(255,255,255,0.2);
-        padding: 3px 10px;
-        border-radius: 10px;
-        font-size: 13px;
+        padding: 3px 10px; border-radius: 10px; font-size: 13px;
     }
-
-    /* ===== CARD ===== */
     .mtl-card {
-        background: #ffffff;
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 20px;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+        background: #ffffff; border-radius: 14px; padding: 20px;
+        margin-bottom: 20px; box-shadow: 0 6px 18px rgba(0,0,0,0.08);
     }
+    .mtl-section-label {
+        font-size: 13px; font-weight: 700; margin: 14px 0 6px;
+        padding: 4px 10px; border-radius: 6px; display: inline-block;
+    }
+    .mtl-section-label.source { background: #d4edda; color: #155724; }
+    .mtl-section-label.repay  { background: #cce5ff; color: #004085; }
 
-    /* ===== TABLE WRAPPER — scrollable internally ===== */
     .mtl-table-wrapper {
-        width: 100%;
-        max-height: 500px;
-        overflow-y: auto;
-        overflow-x: auto;
+        width: 100%; max-height: 500px;
+        overflow-y: auto; overflow-x: auto;
     }
-
     .mtl-table-wrapper::-webkit-scrollbar { width: 6px; }
-    .mtl-table-wrapper::-webkit-scrollbar-thumb {
-        background: #ccc;
-        border-radius: 10px;
-    }
+    .mtl-table-wrapper::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
 
-    /* ===== TABLE ===== */
-    .mtl-table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 820px;
-    }
-
+    .mtl-table { width: 100%; border-collapse: collapse; min-width: 820px; }
     .mtl-table thead th {
-        position: sticky;
-        top: 0;
-        background-color: #354A5E;
-        color: #fff;
-        z-index: 10;
-        padding: 10px 8px;
-        text-align: center;
-        font-size: 12px;
+        position: sticky; top: 0;
+        background-color: #354A5E; color: #fff;
+        z-index: 10; padding: 10px 8px;
+        text-align: center; font-size: 12px;
     }
-
     .mtl-table td {
-        padding: 9px 8px;
-        border-bottom: 1px solid #e5e7eb;
-        text-align: center;
-        font-size: 12px;
+        padding: 9px 8px; border-bottom: 1px solid #e5e7eb;
+        text-align: center; font-size: 12px;
     }
-
-    .mtl-table td:nth-child(4),
-    .mtl-table td:nth-child(5),
-    .mtl-table td:nth-child(6),
-    .mtl-table td:nth-child(7),
-    .mtl-table td:nth-child(8) { text-align: right; }
-
-    .mtl-table td:last-child { text-align: center; }
-
     .mtl-table tr:nth-child(even) { background: #f9fafb; }
     .mtl-table tbody tr:hover { background: #e8f0fe; }
+    .source-row td { background: #f0faf4 !important; }
+    .source-row:hover td { background: #d4edda !important; }
 
-    /* ===== MODALS ===== */
+    /* Modals */
     .mtl-modal-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,.55);
-        z-index: 2000;
-        align-items: center;
-        justify-content: center;
+        display: none; position: fixed; inset: 0;
+        background: rgba(0,0,0,.55); z-index: 2000;
+        align-items: center; justify-content: center;
     }
-
     .mtl-modal-box {
-        background: #fff;
-        width: 420px;
-        padding: 20px;
-        border-radius: 10px;
-        box-shadow: 0 10px 30px rgba(0,0,0,.25);
+        background: #fff; width: 440px; padding: 24px;
+        border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+        max-height: 90vh; overflow-y: auto;
     }
-
     .mtl-modal-box h3 {
-        text-align: center;
-        margin-bottom: 12px;
-        font-size: 16px;
-        color: #1e293b;
+        text-align: center; margin-bottom: 12px;
+        font-size: 16px; color: #1e293b;
     }
-
     .mtl-modal-box label {
-        display: block;
-        margin-top: 10px;
-        font-size: 13px;
-        color: #475569;
+        display: block; margin-top: 10px;
+        font-size: 13px; color: #475569;
     }
-
     .mtl-modal-box input {
-        width: 100%;
-        margin-top: 4px;
-        padding: 7px 10px;
-        border-radius: 6px;
-        border: 1px solid #cbd5e1;
-        text-align: right;
-        box-sizing: border-box;
-        font-size: 13px;
+        width: 100%; margin-top: 4px; padding: 7px 10px;
+        border-radius: 6px; border: 1px solid #cbd5e1;
+        text-align: right; box-sizing: border-box; font-size: 13px;
     }
-
+    .mtl-modal-box input[type="date"] { text-align: left; }
     .mtl-modal-actions {
-        display: flex;
-        justify-content: space-between;
-        margin-top: 18px;
+        display: flex; justify-content: space-between; margin-top: 18px;
     }
-
     .mtl-delete-warning {
-        text-align: center;
-        margin: 12px 0;
-        color: #64748b;
-        font-size: 14px;
+        text-align: center; margin: 12px 0;
+        color: #64748b; font-size: 14px;
     }
 </style>
 
 <div class="mtl-wrapper">
 
-    <h3 style="margin-bottom: 25px; font-weight: 600; color: #333;">
+    <h3 style="margin-bottom:25px; font-weight:600; color:#333;">
         All Loan Transactions — GEN No: {{ gen_no }}
     </h3>
 
@@ -223,6 +131,69 @@
     </div>
 
     <div class="mtl-card">
+
+        {% if item.source_rows %}
+        <span class="mtl-section-label source">📥 Deposit Entries (Source)</span>
+        <div class="mtl-table-wrapper">
+            <table class="mtl-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Cash</th>
+                        <th>Bank 1</th>
+                        <th>Bank 2</th>
+                        <th>Adjustment</th>
+                        <th>Opening Balance</th>
+                        <th>Online</th>
+                        <th>Actions</th>  {# ← NEW column #}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in item.source_rows %}
+                    <tr class="source-row">
+                        <td>{{ s.date }}</td>
+                        <td><strong>{{ s.amount }}</strong></td>
+                        <td>{{ s.cash }}</td>
+                        <td>{{ s.bank1 }}</td>
+                        <td>{{ s.bank2 }}</td>
+                        <td>{{ s.adj }}</td>
+                        <td>{{ s.opening_balance }}</td>
+                        <td>{{ s.online }}</td>
+                        <td>
+                            {# ── EDIT button ── #}
+                            <button type="button" class="mtl-btn-blue"
+                                onclick="openSourceEditModal(
+                                    '{{ item.loan.id }}','{{ s.idx }}',
+                                    '{{ s.date }}','{{ s.cash }}','{{ s.bank1 }}',
+                                    '{{ s.bank2 }}','{{ s.adj }}',
+                                    '{{ s.opening_balance }}','{{ s.online }}'
+                                )">✏️</button>
+                            {# ── DELETE button ── #}
+                            <button type="button" class="mtl-btn-red"
+                                onclick="openSourceDeleteModal('{{ item.loan.id }}','{{ s.idx }}')">
+                                🗑
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" style="text-align:center;color:#94a3b8;padding:16px;">
+                            No deposit entries found
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if item.source_rows %}
+        <span class="mtl-section-label repay" style="margin-top:18px;">
+            📤 Withdrawals (Repayments)
+        </span>
+        {% endif %}
+
         <div class="mtl-table-wrapper">
             <table class="mtl-table">
                 <thead>
@@ -262,21 +233,21 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" style="text-align:center; padding:16px; color:#94a3b8;">
-                            No transactions found
+                        <td colspan="9" style="text-align:center;padding:16px;color:#94a3b8;">
+                            No withdrawal transactions found
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
 
+    </div>
     {% endfor %}
 
 </div>
 
-<!-- ===== EDIT MODAL ===== -->
+<!-- ===== REPAYMENT EDIT MODAL ===== -->
 <div id="editModal" class="mtl-modal-overlay">
     <div class="mtl-modal-box">
         <h3>Edit Repayment</h3>
@@ -288,6 +259,8 @@
             <input id="edit_bank1">
             <label>Bank 2</label>
             <input id="edit_bank2">
+            <label>Adjustment</label>
+            <input id="edit_adj">
             <label>Opening Balance</label>
             <input id="edit_opening_balance">
             <div class="mtl-modal-actions">
@@ -298,7 +271,7 @@
     </div>
 </div>
 
-<!-- ===== DELETE MODAL ===== -->
+<!-- ===== REPAYMENT DELETE MODAL ===== -->
 <div id="deleteModal" class="mtl-modal-overlay">
     <div class="mtl-modal-box">
         <h3>Confirm Delete</h3>
@@ -313,31 +286,114 @@
     </div>
 </div>
 
+<!-- ===== SOURCE EDIT MODAL ===== -->
+<div id="sourceEditModal" class="mtl-modal-overlay">
+    <div class="mtl-modal-box">
+        <h3>Edit Deposit Entry</h3>
+        <form method="post">
+            {% csrf_token %}
+            <label>Date</label>
+            <input type="date" id="src_edit_date">
+            <label>Cash</label>
+            <input id="src_edit_cash">
+            <label>Bank 1</label>
+            <input id="src_edit_bank1">
+            <label>Bank 2</label>
+            <input id="src_edit_bank2">
+            <label>Adjustment</label>
+            <input id="src_edit_adj">
+            <label>Opening Balance</label>
+            <input id="src_edit_ob">
+            <label>Online</label>
+            <input id="src_edit_online">
+            <div class="mtl-modal-actions">
+                <button type="button" onclick="closeSourceEditModal()" class="mtl-btn-blue">Cancel</button>
+                <button type="submit" id="srcSaveBtn" class="mtl-btn-green">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===== SOURCE DELETE MODAL ===== -->
+<div id="sourceDeleteModal" class="mtl-modal-overlay">
+    <div class="mtl-modal-box">
+        <h3>Confirm Delete</h3>
+        <div class="mtl-delete-warning">Delete this deposit entry permanently?</div>
+        <form method="post">
+            {% csrf_token %}
+            <div class="mtl-modal-actions">
+                <button type="button" onclick="closeSourceDeleteModal()" class="mtl-btn-blue">Cancel</button>
+                <button type="submit" id="srcDeleteBtn" class="mtl-btn-red">Delete</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+/* ── Repayment modals (unchanged) ── */
 function openEditModal(code, c, b1, b2, a, ob) {
     document.getElementById("editModal").style.display = 'flex';
-    document.getElementById("edit_cash").value = c;
-    document.getElementById("edit_bank1").value = b1;
-    document.getElementById("edit_bank2").value = b2;
+    document.getElementById("edit_cash").value            = c;
+    document.getElementById("edit_bank1").value           = b1;
+    document.getElementById("edit_bank2").value           = b2;
+    document.getElementById("edit_adj").value             = a;
     document.getElementById("edit_opening_balance").value = ob;
-    document.getElementById("edit_cash").name = 'cash_' + code;
-    document.getElementById("edit_bank1").name = 'bank1_' + code;
-    document.getElementById("edit_bank2").name = 'bank2_' + code;
+    document.getElementById("edit_cash").name            = 'cash_'            + code;
+    document.getElementById("edit_bank1").name           = 'bank1_'           + code;
+    document.getElementById("edit_bank2").name           = 'bank2_'           + code;
+    document.getElementById("edit_adj").name             = 'adj_'             + code;
     document.getElementById("edit_opening_balance").name = 'opening_balance_' + code;
-    document.getElementById("saveBtn").name = 'save_' + code;
+    document.getElementById("saveBtn").name              = 'save_'            + code;
 }
-
 function closeEditModal() {
     document.getElementById("editModal").style.display = 'none';
 }
-
 function openDeleteModal(code) {
     document.getElementById("deleteModal").style.display = 'flex';
     document.getElementById("deleteBtn").name = 'delete_' + code;
 }
-
 function closeDeleteModal() {
     document.getElementById("deleteModal").style.display = 'none';
+}
+
+/* ── Source entry modals (NEW) ── */
+function openSourceEditModal(loanId, idx, date, cash, bank1, bank2, adj, ob, online) {
+    var prefix = 'src_' + loanId + '_' + idx;
+    document.getElementById("sourceEditModal").style.display = 'flex';
+
+    var dEl = document.getElementById("src_edit_date");
+    dEl.value = date; dEl.name = 'date_' + prefix;
+
+    var cEl = document.getElementById("src_edit_cash");
+    cEl.value = cash; cEl.name = 'cash_' + prefix;
+
+    var b1El = document.getElementById("src_edit_bank1");
+    b1El.value = bank1; b1El.name = 'bank1_' + prefix;
+
+    var b2El = document.getElementById("src_edit_bank2");
+    b2El.value = bank2; b2El.name = 'bank2_' + prefix;
+
+    var aEl = document.getElementById("src_edit_adj");
+    aEl.value = adj; aEl.name = 'adj_' + prefix;
+
+    var obEl = document.getElementById("src_edit_ob");
+    obEl.value = ob; obEl.name = 'ob_' + prefix;
+
+    var onEl = document.getElementById("src_edit_online");
+    onEl.value = online; onEl.name = 'online_' + prefix;
+
+    // The submit button name tells the view WHICH entry to save
+    document.getElementById("srcSaveBtn").name = 'save_source_' + loanId + '_' + idx;
+}
+function closeSourceEditModal() {
+    document.getElementById("sourceEditModal").style.display = 'none';
+}
+function openSourceDeleteModal(loanId, idx) {
+    document.getElementById("sourceDeleteModal").style.display = 'flex';
+    document.getElementById("srcDeleteBtn").name = 'delete_source_' + loanId + '_' + idx;
+}
+function closeSourceDeleteModal() {
+    document.getElementById("sourceDeleteModal").style.display = 'none';
 }
 </script>
 

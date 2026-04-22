@@ -834,7 +834,7 @@ from django.utils import timezone
 from .models import Loan, LoanRepayment
 
 SWAP_LOAN_TYPES      = ['FIXED DEPOSITS', 'THRIFT FUNDS', 'WELFARE COLLECTIONS']
-EXPAND_SOURCE_TYPES  = ['THRIFT FUNDS', 'WELFARE COLLECTIONS']   # expand source entries
+EXPAND_SOURCE_TYPES  = ['THRIFT FUNDS', 'WELFARE COLLECTIONS']
 
 
 def safe_decimal(value):
@@ -848,6 +848,7 @@ class SourceEntry:
     """
     Represents a single deposit entry from a Loan's source JSON field.
     Mimics the attribute interface the template expects for a receipt row.
+    Skips 'opening' type entries.
     """
     def __init__(self, loan, entry):
         date_str = entry.get('date', '')
@@ -857,21 +858,45 @@ class SourceEntry:
         except Exception:
             self.created_at = loan.created_at
 
-        breakdown           = entry.get('breakdown', {})
-        self.cash           = breakdown.get('cash',           '0')
-        self.online         = breakdown.get('online',         '0')
-        self.bank1          = breakdown.get('bank1',          '0')
-        self.bank2          = breakdown.get('bank2',          '0')
-        self.adj            = breakdown.get('adj',            '0')
-        self.opening_balance = breakdown.get('opening_balance', '0')
-        self.amount         = entry.get('amount', '0')
+        breakdown             = entry.get('breakdown', {})
+        self.cash             = breakdown.get('cash',             '0')
+        self.online           = breakdown.get('online',           '0')
+        self.bank1            = breakdown.get('bank1',            '0')
+        self.bank2            = breakdown.get('bank2',            '0')
+        self.adj              = breakdown.get('adj',              '0')
+        self.opening_balance  = breakdown.get('opening_balance',  '0')
+        self.amount           = entry.get('amount', '0')
 
-        # Keep reference to original loan so template can access loan.gen_no etc.
-        self.loan           = loan
-        self.gen_no         = loan.gen_no
-        self.name           = loan.name
-        self.code           = loan.code or str(loan.id)
-        self.type_of_loan   = loan.type_of_loan
+        self.loan         = loan
+        self.gen_no       = loan.gen_no
+        self.name         = loan.name
+        self.code         = loan.code or str(loan.id)
+        self.type_of_loan = loan.type_of_loan
+
+
+def _parse_source_entries(source_json):
+    """
+    Parse loan.source JSON in both new dict format and legacy plain-list format.
+    Returns only non-'opening' timeline entries.
+    """
+    try:
+        raw = source_json or '{}'
+        if not raw.strip().startswith(('{', '[')):
+            return []
+        data = json.loads(raw)
+
+        if isinstance(data, dict):
+            entries = data.get('timeline', [])
+        elif isinstance(data, list):
+            entries = data  # legacy plain-list fallback
+        else:
+            return []
+
+        # Skip opening/seed entries
+        return [e for e in entries if e.get('type') != 'opening']
+
+    except Exception:
+        return []
 
 
 def cash_book(request):
@@ -891,10 +916,10 @@ def cash_book(request):
             raw_amount   = Decimal(cash_entry.amount)
             self.amount  = abs(raw_amount)
             t            = cash_entry.type_of_cash
-            self.cash            = self.amount if t == "Cash"           else Decimal('0')
-            self.bank1           = self.amount if t == "Bank1"          else Decimal('0')
-            self.bank2           = self.amount if t == "Bank2"          else Decimal('0')
-            self.adj             = self.amount if t == "Adjustment"     else Decimal('0')
+            self.cash            = self.amount if t == "Cash"            else Decimal('0')
+            self.bank1           = self.amount if t == "Bank1"           else Decimal('0')
+            self.bank2           = self.amount if t == "Bank2"           else Decimal('0')
+            self.adj             = self.amount if t == "Adjustment"      else Decimal('0')
             self.opening_balance = self.amount if t == "opening balance" else Decimal('0')
             self.type_of_loan    = cash_entry.type_of_loan
             self.loan            = type('LoanObj', (), {
@@ -939,23 +964,20 @@ def cash_book(request):
     # ── Expand THRIFT / WELFARE source entries into individual rows ──────────
     expanded_transactions = []
     for t in transactions:
-        # Determine if this is a Loan with expandable source
         loan_type = getattr(t, 'type_of_loan', None)
         if loan_type is None and hasattr(t, 'loan'):
             loan_type = getattr(t.loan, 'type_of_loan', None)
 
         if (
             loan_type in EXPAND_SOURCE_TYPES
-            and isinstance(t, Loan)           # only raw Loan objects carry source
+            and isinstance(t, Loan)
             and getattr(t, 'source', None)
         ):
-            try:
-                entries = json.loads(t.source)
+            entries = _parse_source_entries(t.source)
+            if entries:
                 for entry in entries:
                     expanded_transactions.append(SourceEntry(t, entry))
-                continue                       # skip the original single-row loan
-            except Exception:
-                pass                           # fall through and keep original row
+                continue  # skip the original single-row loan
 
         expanded_transactions.append(t)
 
@@ -963,9 +985,9 @@ def cash_book(request):
 
     # ── Sort ─────────────────────────────────────────────────────────────────
     transactions.sort(
-    key=lambda x: x.created_at.replace(tzinfo=None) if x.created_at else None,
-    reverse=True
-)
+        key=lambda x: x.created_at.replace(tzinfo=None) if x.created_at else None,
+        reverse=True
+    )
     payments.sort(key=lambda x: x.created_at, reverse=True)
 
     # ── Helpers ──────────────────────────────────────────────────────────────
@@ -1023,17 +1045,17 @@ def cash_book(request):
         'opening_balance': receipts_opening         - payments_opening,
     }
 
-    total_receipts = sum(transactions_totals.values())
-    total_payments = payments_totals['total_amount']
+    total_receipts    = sum(transactions_totals.values())
+    total_payments    = payments_totals['total_amount']
     available_balance = total_receipts - total_payments
 
     return render(request, 'cash_book.html', {
-        'transactions':          transactions,
-        'payments':              payments,
-        'transactions_totals':   transactions_totals,
-        'payments_totals':       payments_totals,
-        'available_balance':     available_balance,
-        'withdrawals':           withdrawals,
+        'transactions':        transactions,
+        'payments':            payments,
+        'transactions_totals': transactions_totals,
+        'payments_totals':     payments_totals,
+        'available_balance':   available_balance,
+        'withdrawals':         withdrawals,
     })
 from datetime import datetime
 def loan_transactions_detail(request, loan_id, month):
@@ -4386,7 +4408,6 @@ from .models import Loan, LoanRepayment
 import json
 
 EXPAND_SOURCE_TYPES = ['THRIFT FUNDS', 'WELFARE COLLECTIONS']
-
 def loan_repayment_list(request, loan_id):
     selected_loan = get_object_or_404(Loan, id=loan_id)
     loans = Loan.objects.filter(gen_no=selected_loan.gen_no).order_by('-id')
@@ -4399,14 +4420,21 @@ def loan_repayment_list(request, loan_id):
         for key in request.POST:
             # DELETE a source entry:  delete_source_<loan_id>_<index>
             if key.startswith('delete_source_'):
-                parts = key.split('_')          # ['delete','source','<lid>','<idx>']
+                parts = key.split('_')
                 src_loan_id = int(parts[2])
                 src_idx     = int(parts[3])
                 src_loan    = get_object_or_404(Loan, id=src_loan_id)
                 try:
-                    entries = json.loads(src_loan.source)
-                    entries.pop(src_idx)
-                    src_loan.source = json.dumps(entries)
+                    raw  = src_loan.source or '{}'
+                    data = json.loads(raw)
+                    if isinstance(data, dict):
+                        entries = data.get('timeline', [])
+                        entries.pop(src_idx)
+                        data['timeline'] = entries
+                        src_loan.source  = json.dumps(data)
+                    else:
+                        data.pop(src_idx)
+                        src_loan.source = json.dumps(data)
                     src_loan.save()
                 except Exception:
                     pass
@@ -4414,7 +4442,7 @@ def loan_repayment_list(request, loan_id):
 
             # SAVE a source entry:  save_source_<loan_id>_<index>
             if key.startswith('save_source_'):
-                parts = key.split('_')          # ['save','source','<lid>','<idx>']
+                parts = key.split('_')
                 src_loan_id = int(parts[2])
                 src_idx     = int(parts[3])
                 src_loan    = get_object_or_404(Loan, id=src_loan_id)
@@ -4427,30 +4455,46 @@ def loan_repayment_list(request, loan_id):
 
                 prefix = f"src_{src_loan_id}_{src_idx}"
                 try:
-                    entries = json.loads(src_loan.source)
-                    entry   = entries[src_idx]
+                    raw  = src_loan.source or '{}'
+                    data = json.loads(raw)
 
-                    new_cash  = gd(f"cash_{prefix}")
-                    new_bank1 = gd(f"bank1_{prefix}")
-                    new_bank2 = gd(f"bank2_{prefix}")
-                    new_adj   = gd(f"adj_{prefix}")
-                    new_ob    = gd(f"ob_{prefix}")
-                    new_online= gd(f"online_{prefix}")
-                    new_date  = request.POST.get(f"date_{prefix}", entry.get('date',''))
+                    if isinstance(data, dict):
+                        entries = data.get('timeline', [])
+                    else:
+                        entries = data  # legacy plain list
+
+                    entry = entries[src_idx]
+
+                    new_cash   = gd(f"cash_{prefix}")
+                    new_bank1  = gd(f"bank1_{prefix}")
+                    new_bank2  = gd(f"bank2_{prefix}")
+                    new_adj    = gd(f"adj_{prefix}")
+                    new_ob     = gd(f"ob_{prefix}")
+                    new_online = gd(f"online_{prefix}")
+                    new_date   = request.POST.get(f"date_{prefix}", entry.get('date', ''))
 
                     entry['date']   = new_date
                     entry['amount'] = str(
-                        Decimal(new_cash) + Decimal(new_bank1) +
-                        Decimal(new_bank2) + Decimal(new_adj)  +
-                        Decimal(new_ob)   + Decimal(new_online)
+                        Decimal(new_cash)  + Decimal(new_bank1) +
+                        Decimal(new_bank2) + Decimal(new_adj)   +
+                        Decimal(new_ob)    + Decimal(new_online)
                     )
                     entry['breakdown'] = {
-                        'cash': new_cash, 'bank1': new_bank1,
-                        'bank2': new_bank2, 'adj': new_adj,
-                        'opening_balance': new_ob, 'online': new_online,
+                        'cash':            new_cash,
+                        'bank1':           new_bank1,
+                        'bank2':           new_bank2,
+                        'adj':             new_adj,
+                        'opening_balance': new_ob,
+                        'online':          new_online,
                     }
                     entries[src_idx] = entry
-                    src_loan.source  = json.dumps(entries)
+
+                    if isinstance(data, dict):
+                        data['timeline'] = entries
+                        src_loan.source  = json.dumps(data)
+                    else:
+                        src_loan.source = json.dumps(entries)
+
                     src_loan.save()
                 except Exception:
                     pass
@@ -4511,12 +4555,12 @@ def loan_repayment_list(request, loan_id):
                     leftover          = actual_payment - paid_to_interest
                     paid_to_principal = min(remaining_principal, leftover)
 
-                    repayment.cash            = cash
-                    repayment.bank1           = bank1
-                    repayment.bank2           = bank2
-                    repayment.adj             = adj
-                    repayment.opening_balance = opening_balance
-                    repayment.total_payment   = total_payment
+                    repayment.cash              = cash
+                    repayment.bank1             = bank1
+                    repayment.bank2             = bank2
+                    repayment.adj               = adj
+                    repayment.opening_balance   = opening_balance
+                    repayment.total_payment     = total_payment
                     repayment.paid_to_interest  = paid_to_interest
                     repayment.paid_to_principal = paid_to_principal
                     repayment.save()
@@ -4534,17 +4578,36 @@ def loan_repayment_list(request, loan_id):
         source_rows = []
         if loan.type_of_loan in EXPAND_SOURCE_TYPES and getattr(loan, 'source', None):
             try:
-                entries = json.loads(loan.source)
-                for idx, entry in enumerate(entries):       # ← track index
-                    breakdown = entry.get('breakdown', {})
+                raw = loan.source or '{}'
+                if not raw.strip().startswith(('{', '[')):
+                    data = {}
+                else:
+                    data = json.loads(raw)
+
+                # Handle new dict format with 'timeline' key
+                if isinstance(data, dict):
+                    entries = data.get('timeline', [])
+                elif isinstance(data, list):
+                    entries = data  # legacy plain-list fallback
+                else:
+                    entries = []
+
+                for idx, entry in enumerate(entries):
+                    # Skip opening/seed entries
+                    if entry.get('type') == 'opening':
+                        continue
+
+                    breakdown      = entry.get('breakdown', {})
                     entry_date_str = entry.get('date', '')
+
                     if from_date and entry_date_str < from_date:
                         continue
                     if to_date and entry_date_str > to_date:
                         continue
+
                     source_rows.append({
-                        'idx':             idx,             # ← NEW
-                        'loan_id':         loan.id,         # ← NEW
+                        'idx':             idx,
+                        'loan_id':         loan.id,
                         'date':            entry_date_str,
                         'amount':          entry.get('amount', '0'),
                         'cash':            breakdown.get('cash',            '0'),
@@ -5484,7 +5547,6 @@ def submit_new_table(request):
     send_loan_email(user.Email)
     return JsonResponse({'status': 'success', 'message': 'New loan created'})
 
-
 import json
 from decimal import Decimal, InvalidOperation
 from django.shortcuts import render, get_object_or_404
@@ -5522,10 +5584,34 @@ def rpt_get_loan_type(obj):
     return rpt_normalize(getattr(obj, 'type_of_loan', ''))
 
 
+def _rpt_parse_source_entries(source_json):
+    """
+    Parse loan.source in both new dict format {"timeline": [...]}
+    and legacy plain-list format. Skips 'opening' type entries.
+    """
+    try:
+        raw = source_json or '{}'
+        if not raw.strip().startswith(('{', '[')):
+            return []
+        data = json.loads(raw)
+
+        if isinstance(data, dict):
+            entries = data.get('timeline', [])
+        elif isinstance(data, list):
+            entries = data  # legacy plain-list fallback
+        else:
+            return []
+
+        # Skip opening/seed entries
+        return [e for e in entries if e.get('type') != 'opening']
+
+    except Exception:
+        return []
+
+
 def rpt_cash_book_swap():
     """
     Returns (payments_list, receipts_list) mirroring cash_book swap logic.
-    Prefixed rpt_ to avoid collision with the cash_book view helpers.
     """
     SWAP_TYPES = ['FIXED DEPOSITS', 'THRIFT FUNDS', 'WELFARE COLLECTIONS']
 
@@ -5584,8 +5670,7 @@ def rpt_cash_book_swap():
 def rpt_expand_receipts(receipts, selected_type):
     """
     For THRIFT FUNDS and WELFARE COLLECTIONS, replace each Loan object
-    in the receipts list with its individual source JSON entries,
-    exactly like the cash_book view's SourceEntry expansion.
+    with its individual source JSON timeline entries, skipping 'opening' entries.
     """
     if selected_type not in EXPAND_SOURCE_TYPES:
         return receipts
@@ -5593,42 +5678,39 @@ def rpt_expand_receipts(receipts, selected_type):
     expanded = []
     for item in receipts:
         if isinstance(item, Loan) and getattr(item, 'source', None):
-            try:
-                entries = json.loads(item.source)
+            entries = _rpt_parse_source_entries(item.source)
+            if entries:
                 for entry in entries:
                     breakdown = entry.get('breakdown', {})
 
-                    # Build a lightweight dict mimicking what the row builder expects
                     class ExpandedRow:
                         pass
 
                     row = ExpandedRow()
-                    row.loan        = item
-                    row.gen_no      = item.gen_no
-                    row.name        = item.name
-                    row.code        = item.code or str(item.id)
-                    row.type_of_loan = item.type_of_loan
-                    row.cash           = breakdown.get('cash',            '0')
-                    row.bank1          = breakdown.get('bank1',           '0')
-                    row.bank2          = breakdown.get('bank2',           '0')
-                    row.adj            = breakdown.get('adj',             '0')
-                    row.opening_balance = breakdown.get('opening_balance','0')
-                    row.amount         = entry.get('amount', '0')
+                    row.loan             = item
+                    row.gen_no           = item.gen_no
+                    row.name             = item.name
+                    row.code             = item.code or str(item.id)
+                    row.type_of_loan     = item.type_of_loan
+                    row.cash             = breakdown.get('cash',             '0')
+                    row.bank1            = breakdown.get('bank1',            '0')
+                    row.bank2            = breakdown.get('bank2',            '0')
+                    row.adj              = breakdown.get('adj',              '0')
+                    row.opening_balance  = breakdown.get('opening_balance',  '0')
+                    row.amount           = entry.get('amount', '0')
 
-                    # Parse date
                     date_str = entry.get('date', '')
                     try:
                         from datetime import datetime
                         from django.utils import timezone
-                        naive_dt    = datetime.strptime(date_str, '%Y-%m-%d')
+                        naive_dt       = datetime.strptime(date_str, '%Y-%m-%d')
                         row.created_at = timezone.make_aware(naive_dt)
                     except Exception:
                         row.created_at = item.created_at
 
                     expanded.append(row)
                 continue  # skip the original Loan row
-            except Exception:
-                pass
+
         expanded.append(item)
 
     return expanded
@@ -5673,8 +5755,6 @@ def reports_list_view(request):
     # ── RECEIPTS VIEW ─────────────────────────────────────────────────────────
     elif view_mode == 'receipts':
         filtered = [r for r in receipts if rpt_get_loan_type(r) == report_type]
-
-        # Expand source entries for THRIFT / WELFARE
         filtered = rpt_expand_receipts(filtered, selected_type)
 
         for r in filtered:
@@ -5734,11 +5814,8 @@ def loan_transactions_view(request, loan_id):
     payments = []
 
     if is_deposit:
-        # Expand source JSON → individual receipt rows
-        try:
-            source_entries = json.loads(loan.source or '[]')
-        except Exception:
-            source_entries = []
+        # Expand source JSON → individual receipt rows, skipping 'opening' entries
+        source_entries = _rpt_parse_source_entries(loan.source)
 
         for entry in source_entries:
             breakdown = entry.get('breakdown', {})
@@ -5749,10 +5826,10 @@ def loan_transactions_view(request, loan_id):
                 'paid_to_interest':  '0',
                 'paid_to_principal': entry.get('amount', '0'),
                 'opening_balance':   breakdown.get('opening_balance', '0'),
-                'cash':              breakdown.get('cash',  '0'),
-                'bank1':             breakdown.get('bank1', '0'),
-                'bank2':             breakdown.get('bank2', '0'),
-                'adjustment':        breakdown.get('adj',   '0'),
+                'cash':              breakdown.get('cash',             '0'),
+                'bank1':             breakdown.get('bank1',            '0'),
+                'bank2':             breakdown.get('bank2',            '0'),
+                'adjustment':        breakdown.get('adj',              '0'),
                 'created_at':        entry.get('date', ''),
             })
 
@@ -5828,8 +5905,6 @@ def loan_transactions_view(request, loan_id):
         'payments':   payments,
         'is_deposit': is_deposit,
     })
-
-
 
 import json
 from decimal import Decimal
